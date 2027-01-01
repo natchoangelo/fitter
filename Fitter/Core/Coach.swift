@@ -119,13 +119,14 @@ struct Coach {
     var plannedToday: String? { Plan.planned(on: now) }
     func done(_ day: Date) -> [WorkoutLog] { workouts.filter { cal.isDate($0.date, inSameDayAs: day) } }
 
-    func lastSets(_ exercise: String) -> [SetLog] {
-        for w in workouts.sorted(by: { $0.date > $1.date }) {
+    /// Every recorded workout with this exercise, newest first.
+    func sessions(_ exercise: String) -> [Session] {
+        workouts.sorted { $0.date > $1.date }.compactMap { w in
             let s = w.sets.filter { $0.exercise == exercise }
-            if !s.isEmpty { return s }
+            return s.isEmpty ? nil : Session(date: w.date, sets: s)
         }
-        return []
     }
+    func target(_ e: Exercise) -> Target { Progress.target(e, past: sessions(e.id), now: now) }
     func best(_ exercise: String) -> Double? {
         workouts.flatMap(\.sets).filter { $0.exercise == exercise && $0.kg > 0 }.map { Engine.oneRepMax(kg: $0.kg, reps: $0.reps) }.max()
     }

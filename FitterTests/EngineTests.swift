@@ -75,15 +75,6 @@ struct EngineTests {
         #expect(Engine.streak(days, today: day(5), calendar: cal) == 0)
     }
 
-    @Test func weightGoesUpOnlyWhenEarned() {
-        let full = Array(repeating: SetLog(exercise: "x", kg: 10, reps: 12), count: 3)
-        #expect(Engine.nextWeight(last: full, topReps: 12, sets: 3, step: 2) == 12)
-        var missed = full
-        missed[2].reps = 9
-        #expect(Engine.nextWeight(last: missed, topReps: 12, sets: 3, step: 2) == 10)
-        #expect(Engine.nextWeight(last: [], topReps: 12, sets: 3, step: 2) == nil)
-    }
-
     @Test func everyPlannedExerciseExists() {
         for s in Plan.strength {
             for id in s.gym + s.home { #expect(Exercise.byID[id] != nil, "\(id)") }

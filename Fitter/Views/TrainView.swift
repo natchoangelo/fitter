@@ -94,7 +94,9 @@ struct TrainView: View {
                             .font(.footnote)
                         }
                         Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+                        let t = coach.target(e)
+                        if t.kg > 0 { Text("\(t.kg.short) kg").font(.system(.body, design: .rounded, weight: .semibold)).monospacedDigit().foregroundStyle(Color.primary) }
+                        Image(systemName: t.symbol).font(.footnote.bold()).foregroundStyle(t.tint).accessibilityLabel(t.title(e))
                     }
                     .contentShape(.rect)
                 }
@@ -163,15 +165,14 @@ struct ExerciseSheet: View {
                     Text(exercise.name).font(.title.bold())
                     Label(exercise.works, systemImage: "circle.fill").font(.subheadline).foregroundStyle(.tint)
                 }
+                TargetLine(target: coach.target(exercise), exercise: exercise, lead: "Next time")
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(exercise.cues.enumerated()), id: \.offset) { i, cue in
                         HStack(spacing: 12) { Text("\(i + 1)").font(.footnote.bold()).frame(width: 26, height: 26).background(Color(.tertiarySystemFill), in: .circle); Text(cue) }
                     }
                 }
                 VStack(alignment: .leading, spacing: 4) { Text("Too hard?").font(.headline); Text(exercise.easier).foregroundStyle(.secondary) }
-                if let best = coach.best(exercise.id) {
-                    VStack(alignment: .leading, spacing: 4) { Text("Your strength").font(.headline); Text("≈ \(best.one) kg for one rep, worked out from your best set.").foregroundStyle(.secondary) }
-                }
+                ExerciseHistory(exercise: exercise, coach: coach)
                 Link(destination: exercise.videoURL) { Label("Real-life videos", systemImage: "play.rectangle").frame(maxWidth: .infinity).padding(.vertical, 8) }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule)
             }

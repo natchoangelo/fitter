@@ -55,6 +55,22 @@ final class FlowTests: XCTestCase {
         launch(store)
         XCTAssertTrue(text(containing: "95").waitForExistence(timeout: 6))
         XCTAssertFalse(app.staticTexts["About you"].exists)
+        // Close the app in the middle of a workout: the set is still there.
+        app.tabBars.buttons["Train"].tap()
+        tap(button("Monday"))
+        tap(app.buttons["Start"])
+        XCTAssertTrue(text(containing: "Start here").waitForExistence(timeout: 4))
+        shot("session-first")
+        tap(app.buttons["Done"])
+        tap(app.buttons["3+"])
+        XCTAssertTrue(text(containing: "Push for more weight").waitForExistence(timeout: 3), "8 kg was too light")
+        app.terminate()
+        launch(store)
+        XCTAssertTrue(app.tabBars.buttons["Train"].waitForExistence(timeout: 6))
+        app.tabBars.buttons["Train"].tap()
+        tap(button("Monday"))
+        tap(button("Goblet squat"))
+        XCTAssertTrue(text(containing: "8 kg × 8").waitForExistence(timeout: 4))
     }
 
     func testNumbersExplainThemselves() {
@@ -155,18 +171,28 @@ final class FlowTests: XCTestCase {
         launch(["-demo", "-tab", "3"])
         tap(button("Monday"))
         tap(button("Goblet squat"))
-        XCTAssertTrue(text(containing: "Real-life videos").waitForExistence(timeout: 4))
-        shot("exercise")
+        XCTAssertTrue(text(containing: "Next time").waitForExistence(timeout: 4))
+        sleep(1); shot("exercise")
+        app.swipeUp()
+        XCTAssertTrue(text(containing: "Your record").waitForExistence(timeout: 3))
+        sleep(1); shot("exercise-2")
+        app.swipeDown()
         app.swipeDown(velocity: .fast)
         tap(app.buttons["Start"])
         XCTAssertTrue(app.staticTexts["1 of 4"].waitForExistence(timeout: 4))
         shot("session")
         for i in 0..<12 {
             tap(app.buttons["Done"])
-            if i == 0 { shot("rest") }
+            if i == 0 || i == 2 || i == 11 {
+                tap(app.buttons[i < 9 ? "1–2" : "5–10 s"])
+                XCTAssertTrue(text(containing: i == 0 ? "Next set" : "Next time").waitForExistence(timeout: 3))
+                sleep(1); shot(["rest", "", "rest-next"][safe: i] ?? "last-set")
+            }
             if i < 11 { tap(app.buttons["Skip rest"]) }
         }
+        tap(app.buttons["Finish"])
         XCTAssertTrue(app.staticTexts["12 sets"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Next time"].exists)
         shot("summary")
         tap(app.buttons["Close"])
         XCTAssertTrue(app.staticTexts["Train"].firstMatch.waitForExistence(timeout: 4))
@@ -236,5 +262,19 @@ final class FlowTests: XCTestCase {
         tap(app.buttons["Fast"])
         XCTAssertTrue(text(containing: "0.75 kg a week").waitForExistence(timeout: 3))
         shot("settings")
+        tap(app.buttons["Off"])
+        tap(app.buttons["Done"])
+        let line = app.buttons["motivation"]
+        XCTAssertTrue(line.waitForNonExistence(timeout: 4), "Off hides it")
+        tap(app.buttons["Settings"]); tap(app.buttons["Brutal"]); tap(app.buttons["Done"])
+        XCTAssertTrue(line.waitForExistence(timeout: 4))
+        let first = line.label
+        line.tap()
+        XCTAssertNotEqual(line.label, first, "A tap shows another one")
+        sleep(1); shot("motivation")
     }
+}
+
+private extension Array {
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
 }

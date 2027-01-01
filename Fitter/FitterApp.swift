@@ -117,7 +117,10 @@ enum Demo {
             if d % 7 != 0 {
                 let id = ["A", "walk", "B", "walk", "C", "walk"][d % 6]
                 let day = Plan.strength.first { $0.id == id }
-                let sets = (day?.gym ?? []).flatMap { e in (0..<3).map { _ in SetLog(exercise: e, kg: (Exercise.byID[e]?.startKg ?? 0) + Double((24 - d) / 6), reps: 12) } }
+                let sets = (day?.gym ?? []).flatMap { e in (0..<3).map { n in
+                    let x = Exercise.byID[e]!, weeks = (24 - d) / 6
+                    return SetLog(exercise: e, kg: x.startKg.map { $0 + (weeks > 1 ? x.step : 0) } ?? 0, reps: x.reps.lowerBound + weeks + (n == 0 ? 1 : 0), left: n == 2 ? 1 : 3)
+                } }
                 c.insert(WorkoutLog(date: ago(d, 18), planID: id, seconds: 1620, kcal: id == "walk" ? 260 : 0, sets: sets))
             }
         }

@@ -10,11 +10,14 @@ struct TodayView: View {
     @State private var weighing = false
     @State private var settings = false
     @State private var badge: Coach.Badge?
+    @AppStorage("tone") private var tone = Tone.brutal
+    @State private var skip = 0
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
+                    if let line = Motivation.line(coach, tone: tone, skip: skip) { shout(line) }
                     fuel
                     weight
                     training
@@ -40,6 +43,14 @@ struct TodayView: View {
                 InsightSheet(insight: Insight(title: b.earned ? "Badge earned" : "Badge to earn", value: b.name, summary: b.how))
             }
         }
+    }
+
+    private func shout(_ line: String) -> some View {
+        Button { withAnimation { skip += 1 } } label: {
+            Text(line).font(.system(.title3, design: .rounded, weight: .heavy)).foregroundStyle(Color.primary)
+                .multilineTextAlignment(.leading).contentTransition(.opacity).card()
+        }
+        .buttonStyle(PressStyle()).accessibilityIdentifier("motivation").accessibilityHint("Shows another one")
     }
 
     private func header(_ text: String) -> some View {

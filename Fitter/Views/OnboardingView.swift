@@ -67,6 +67,7 @@ struct SettingsView: View {
     @Environment(Health.self) private var health
     @State private var hasKey = FoodAI.hasKey
     @State private var keySheet = false
+    @AppStorage("tone") private var tone = Tone.brutal
 
     var body: some View {
         NavigationStack {
@@ -76,6 +77,9 @@ struct SettingsView: View {
                 } header: { Text("Pace") } footer: {
                     Text("About \(profile.paceRaw.formatted()) kg a week, a cut of \((profile.paceRaw * 1100).whole) kcal a day. Calories never go under \(Engine.calorieFloor(profile.sex).whole).")
                 }
+                Section {
+                    Picker("Tone", selection: $tone) { ForEach(Tone.allCases) { Text($0.label).tag($0) } }.pickerStyle(.segmented)
+                } header: { Text("Motivation") } footer: { Text("The line at the top of Today. Brutal insults you and swears. Switch it down on days that isn't funny.") }
                 Section("You") {
                     DatePicker("Born", selection: $profile.born, in: ...Date.now, displayedComponents: .date)
                     Picker("Sex", selection: $profile.sexRaw) { ForEach(Sex.allCases) { Text($0.label).tag($0.rawValue) } }

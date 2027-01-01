@@ -177,13 +177,6 @@ enum Engine {
         reps <= 1 ? kg : kg * (1 + Double(reps) / 30)
     }
 
-    /// Add weight once every set reached the top of the rep range.
-    static func nextWeight(last: [SetLog], topReps: Int, sets: Int, step: Double) -> Double? {
-        guard let kg = last.map(\.kg).max() else { return nil }
-        let earned = last.count >= sets && last.allSatisfy { $0.reps >= topReps && $0.kg == kg }
-        return earned ? kg + step : kg
-    }
-
     static func age(born: Date, on date: Date, calendar: Calendar = .current) -> Int {
         calendar.dateComponents([.year], from: born, to: date).year ?? 0
     }
@@ -193,4 +186,6 @@ struct SetLog: Codable, Hashable {
     var exercise: String
     var kg: Double
     var reps: Int
+    /// How many more you could have done: 0, 1 (one or two) or 3 (three or more). Nil if you didn't say.
+    var left: Int?
 }
