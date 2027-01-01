@@ -17,6 +17,7 @@ struct Coach {
     let banked: Double
     let kcalByDay: [Date: Double]
     let proteinByDay: [Date: Double]
+    let lastFood: Date?
     let workouts: [WorkoutLog]
     /// Oldest first.
     let measurements: [Measurement]
@@ -44,6 +45,7 @@ struct Coach {
         formulaBurn = resting * profile.activityRaw
         kcalByDay = foods.reduce(into: [:]) { $0[cal.startOfDay(for: $1.date), default: 0] += $1.kcal }
         proteinByDay = foods.reduce(into: [:]) { $0[cal.startOfDay(for: $1.date), default: 0] += $1.protein }
+        lastFood = foods.map(\.date).max()
         measuredBurn = Engine.measuredBurn(weights: weights.filter { $0.day < monday }, intake: kcalByDay.map { DayValue(day: $0.key, value: $0.value) },
                                            formula: formulaBurn, resting: resting)
         burn = measuredBurn ?? formulaBurn

@@ -57,9 +57,8 @@ enum FoodAI {
         #endif
     }
 
-    static func estimate(_ image: UIImage, note: String) async throws -> FoodEstimate {
-        guard let jpeg = image.scaled(maxEdge: 1024).jpegData(compressionQuality: 0.8) else { throw FoodAIError.unreadable }
-        return try parse(await send(JSONSerialization.data(withJSONObject: body(jpeg: jpeg, note: note))))
+    static func estimate(_ photos: [Data], note: String) async throws -> FoodEstimate {
+        try parse(await send(JSONSerialization.data(withJSONObject: body(photos: photos, note: note))))
     }
 
     static func send(_ body: Data) async throws -> Data {
@@ -112,16 +111,19 @@ enum FoodAI {
         return body
     }
 
-    static func body(jpeg: Data, note: String) -> [String: Any] {
+    static func body(photos: [Data], note: String) -> [String: Any] {
         var prompt = """
         Estimate the calories in this meal for a food diary. List each food or drink separately with its most likely \
         weight in grams as served, and its energy and macros for that weight. Judge portions from the plate, cutlery and \
-        packaging. Read nutrition labels if they are visible. Give your best middle estimate, not a low one. \
+        packaging. Read nutrition labels if they are visible. Several photos show the same meal from other sides, such as \
+        the front of a pack and its label: count each food once. For a package, count only what the person says they ate \
+        of it, or one normal portion if they don't say, never the whole package by default. "1 of 10" means one piece: \
+        divide the pack weight by the number of pieces. What the person writes wins over what you see. Give your best middle estimate, not a low one. \
         Names: short, plain English. In "hidden", say in under 12 words what the photo can't show that matters most, \
         such as cooking oil. If there is no food or drink, set is_food to false and return no items.
         """
-        if !note.isEmpty { prompt += "\n\nThe person eating it adds: \(note)" }
-        return request([["role": "user", "content": content(prompt, photos: [jpeg])]], fields: ["is_food": flag, "items": items, "hidden": text])
+        if !note.isEmpty { prompt += "\n\nThe person eating it says: \(note)" }
+        return request([["role": "user", "content": content(prompt, photos: photos)]], fields: ["is_food": flag, "items": items, "hidden": text])
     }
 
     /// Stays the same for a whole chat: Claude rejects a conversation whose start was changed.
@@ -205,6 +207,7 @@ enum FakeAI {
         if ((format?["schema"] as? [String: Any])?["properties"] as? [String: Any])?["focus"] != nil { return try trainer() }
         if ((format?["schema"] as? [String: Any])?["properties"] as? [String: Any])?["points"] != nil { return try forecast() }
         let messages = sent?["messages"] as? [[String: Any]] ?? []
+        if ((format?["schema"] as? [String: Any])?["properties"] as? [String: Any])?["is_food"] != nil { return try plate(messages) }
         let again = messages.count > 1
         let photos = (messages.last?["content"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "image" }.count
         let salmon = again ? #"{"name":"Salmon","grams":200,"kcal":400,"protein_g":40,"carbs_g":0,"fat_g":26}"# : #"{"name":"Salmon","grams":125,"kcal":250,"protein_g":25,"carbs_g":0,"fat_g":16}"#
@@ -214,6 +217,15 @@ enum FakeAI {
         "items":[\(salmon),{"name":"Cooked rice","grams":100,"kcal":130,"protein_g":3,"carbs_g":28,"fat_g":0},
         {"name":"Spinach","grams":100,"kcal":25,"protein_g":3,"carbs_g":1,"fat_g":0},{"name":"Green beans","grams":100,"kcal":35,"protein_g":2,"carbs_g":5,"fat_g":0}]}
         """
+        return try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": text]]])
+    }
+
+    /// One biscuit, or the whole pack of ten when nobody said otherwise.
+    private static func plate(_ messages: [[String: Any]]) throws -> Data {
+        let content = messages.last?["content"] as? [[String: Any]] ?? []
+        let photos = content.filter { $0["type"] as? String == "image" }.count
+        let one = (content.last?["text"] as? String ?? "").contains("says: 1 of the 10")
+        let text = #"{"is_food":true,"hidden":"","items":[{"name":"Biscuit from \#(photos) photos","grams":\#(one ? 25 : 250),"kcal":\#(one ? 120 : 1200),"protein_g":2,"carbs_g":15,"fat_g":5}]}"#
         return try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": text]]])
     }
 

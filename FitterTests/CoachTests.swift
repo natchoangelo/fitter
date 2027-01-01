@@ -91,6 +91,6 @@ struct FoodAITests {
     }
 
     @Test func requestIsValidJSON() {
-        #expect(JSONSerialization.isValidJSONObject(FoodAI.body(jpeg: Data([1, 2, 3]), note: "fried")))
+        #expect(JSONSerialization.isValidJSONObject(FoodAI.body(photos: [Data([1, 2, 3]), Data([4])], note: "fried")))
     }
 }

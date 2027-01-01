@@ -11,13 +11,16 @@ struct FoodView: View {
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var kind: MealIdea.Kind = .drink
     @State private var chat = FoodChat()
+    /// Just added with one tap, so it can be taken back.
+    @State private var added: FoodEntry?
 
     enum Sheet: Identifiable {
-        case chat, photo, manual, edit(FoodEntry), idea(MealIdea)
+        case chat, photo, scan, manual, edit(FoodEntry), idea(MealIdea)
         var id: String {
             switch self {
             case .chat: "chat"
             case .photo: "photo"
+            case .scan: "scan"
             case .manual: "manual"
             case .edit(let e): "edit\(e.persistentModelID.hashValue)"
             case .idea(let m): "idea\(m.name)"
@@ -33,18 +36,20 @@ struct FoodView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     week
-                    HStack(spacing: 10) {
+                    VStack(spacing: 10) {
                         Button { sheet = .chat } label: {
                             Label("What did you eat?", systemImage: "bubble.left.fill").foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, 18)
                                 .background(Color(.secondarySystemGroupedBackground), in: .capsule)
                         }
-                        Button { sheet = .photo } label: { Image(systemName: "camera.fill").foregroundStyle(.white).frame(width: 52, height: 52).background(Color.brand, in: .circle) }
-                            .accessibilityLabel("Snap food")
-                        Button { sheet = .manual } label: { Image(systemName: "plus").bold().foregroundStyle(Color.brand).frame(width: 52, height: 52).background(Color.brand.opacity(0.15), in: .circle) }
-                            .accessibilityLabel("Add food by hand")
+                        HStack(spacing: 10) {
+                            way("Photos", "camera.fill", "Snap food", .photo)
+                            way("Barcode", "barcode.viewfinder", "Scan barcode", .scan)
+                            way("By hand", "square.and.pencil", "Add food by hand", .manual)
+                        }
                     }
                     .buttonStyle(PressStyle())
+                    again
                     diary
                     ideas
                 }
@@ -54,11 +59,13 @@ struct FoodView: View {
             .navigationTitle("Food")
             // Left open overnight, the screen moves on to the new day.
             .onChange(of: coach.today) { old, new in if day == old { day = new } }
-            .onChange(of: day) { chat = FoodChat() }
+            .onChange(of: day) { chat = FoodChat(); added = nil }
+            .overlay(alignment: .bottom) { if let added { undo(added) } }
             .sheet(item: $sheet) { s in
                 switch s {
                 case .chat: FoodChatView(chat: chat, coach: coach, date: stamp) { chat = FoodChat() }
                 case .photo: FoodPhotoSheet(date: stamp)
+                case .scan: ScanSheet(date: stamp) { sheet = .photo }
                 case .manual: FoodEditSheet(entry: nil, date: stamp)
                 case .edit(let e): FoodEditSheet(entry: e, date: e.date)
                 case .idea(let m): MealSheet(meal: m, date: stamp)
@@ -105,6 +112,67 @@ struct FoodView: View {
             .accessibilityLabel("Calories by day this week")
         }
         .card()
+    }
+
+    private func way(_ title: String, _ symbol: String, _ label: String, _ target: Sheet) -> some View {
+        Button { sheet = target } label: {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.title3).foregroundStyle(Color.brand).frame(height: 24)
+                Text(title).font(.footnote).foregroundStyle(Color.primary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 68).background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+        }
+        .accessibilityLabel(label)
+    }
+
+    /// One tap logs it again.
+    @ViewBuilder private var again: some View {
+        let items = Repeats.likely(entries, on: day, now: coach.now)
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Eat again").font(.headline)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        ForEach(items) { i in
+                            Button { repeatFood(i) } label: {
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(i.name).font(.subheadline).foregroundStyle(Color.primary).lineLimit(1)
+                                        Text("\(i.kcal.whole) kcal").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                                    }
+                                    .frame(maxWidth: 170, alignment: .leading).fixedSize(horizontal: true, vertical: false)
+                                    Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(Color.brand)
+                                }
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+                            }
+                            .buttonStyle(PressStyle()).accessibilityLabel("Eat again: \(i.name), \(i.kcal.whole) kcal")
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .scrollIndicators(.hidden).padding(.horizontal, -16)
+            }
+            .padding(.top, 6)
+        }
+    }
+
+    private func repeatFood(_ i: FoodItem) {
+        let e = FoodEntry(date: stamp, name: i.name, kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat)
+        withAnimation { context.insert(e); added = e }
+    }
+
+    private func undo(_ e: FoodEntry) -> some View {
+        HStack {
+            Text("Added \(e.name)").lineLimit(1)
+            Spacer()
+            Button("Undo") { withAnimation { added = nil; context.delete(e) } }.bold()
+        }
+        .font(.subheadline).padding(.horizontal, 18).padding(.vertical, 14)
+        .background(.regularMaterial, in: .capsule).shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .padding(.horizontal, 16).padding(.bottom, 10)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .task(id: e.persistentModelID) { try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { withAnimation { added = nil } } }
     }
 
     private var diary: some View {
@@ -309,109 +377,161 @@ struct FoodRowView: View {
     }
 }
 
-/// Photo → estimate → you correct it → saved.
+/// Photos and a few words → estimate → you correct it → saved.
 struct FoodPhotoSheet: View {
     var date: Date
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @State private var image: UIImage?
-    @State private var pick: PhotosPickerItem?
+    @State private var photos: [FoodChat.Photo] = []
+    @State private var picks: [PhotosPickerItem] = []
+    @State private var library = false
     @State private var camera = false
+    @State private var loading = false
     @State private var note = ""
     @State private var rows: [FoodRow] = []
     @State private var hidden = ""
+    /// What the estimate on screen was made from.
+    @State private var sent: [String] = []
     @State private var busy = false
     @State private var error: String?
     @State private var manual = false
     @State private var settings = false
+    @FocusState private var typing: Bool
+
+    private var question: [String] { [note.trimmingCharacters(in: .whitespacesAndNewlines)] + photos.map(\.id.uuidString) }
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let image { form(image) } else { source }
-            }
-            .navigationTitle("Snap food").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                if !rows.isEmpty { ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } } }
-            }
+            Group { if photos.isEmpty && rows.isEmpty && !loading { source } else { form } }
+                .navigationTitle("Snap food").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    if !rows.isEmpty { ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(busy) } }
+                }
         }
-        .fullScreenCover(isPresented: $camera) { CameraView(video: false) { shot in if let i = shot.image { use(i) } }.ignoresSafeArea() }
+        .fullScreenCover(isPresented: $camera) { CameraView(video: false) { shot in if let i = shot.image { attach(i) } }.ignoresSafeArea() }
+        .photosPicker(isPresented: $library, selection: $picks, maxSelectionCount: max(1, FoodChat.maxPhotos - photos.count), matching: .images)
         .sheet(isPresented: $settings) { AIKeyView() }
-        .onChange(of: pick) { _, new in
-            Task { if let d = try? await new?.loadTransferable(type: Data.self), let i = UIImage(data: d) { use(i) } }
-        }
-        .onAppear { if CameraView.available && image == nil { camera = true } }
-        .interactiveDismissDisabled(!rows.isEmpty)
+        .onChange(of: picks) { _, new in if !new.isEmpty { picks = []; Task { await load(new) } } }
+        .onAppear { if CameraView.available && photos.isEmpty { camera = true } }
+        .interactiveDismissDisabled(!photos.isEmpty)
     }
 
     private var source: some View {
         VStack(spacing: 14) {
             Image(systemName: "fork.knife").font(.system(size: 60)).foregroundStyle(Color.food).padding(.bottom, 10)
-            Text("Put a fork next to the plate.\nIt helps judge the size.").multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Text("Put a fork next to the plate to show its size.\nFor a package, take the front and the label.").multilineTextAlignment(.center).foregroundStyle(.secondary)
+            if let error { Text(error).font(.footnote).foregroundStyle(.red) }
             if CameraView.available { Button { camera = true } label: { Label("Camera", systemImage: "camera.fill").frame(maxWidth: 240).padding(.vertical, 8) }.buttonStyle(.borderedProminent) }
-            PhotosPicker(selection: $pick, matching: .images) { Label("Choose photo", systemImage: "photo").frame(maxWidth: 240).padding(.vertical, 8) }.buttonStyle(.bordered)
+            Button { library = true } label: { Label("Choose photos", systemImage: "photo.on.rectangle").frame(maxWidth: 240).padding(.vertical, 8) }.buttonStyle(.bordered)
         }
-        .buttonBorderShape(.capsule)
+        .buttonBorderShape(.capsule).padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(.systemGroupedBackground))
     }
 
-    private func form(_ image: UIImage) -> some View {
+    private var form: some View {
         Form {
-            Image(uiImage: image).resizable().scaledToFill().frame(height: 220).frame(maxWidth: .infinity).clipped().listRowInsets(EdgeInsets())
+            if !rows.isEmpty { result }
+            Section {
+                strip
+                TextField("What is it, and how much did you eat?", text: $note, axis: .vertical).lineLimit(2...6).focused($typing)
+            } footer: { Text("For example: 1 of the 10 in the pack. Up to \(FoodChat.maxPhotos) photos.") }
             if busy {
-                HStack(spacing: 12) { ProgressView(); Text("Reading your plate…").foregroundStyle(.secondary) }
-            } else if let error {
-                Section {
-                    Text(error)
-                    if FoodAI.hasKey { Button("Try again") { Task { await estimate() } } } else { Button("Add AI key") { settings = true } }
-                    Button("Enter it myself") { manual = true }
-                }
-            }
-            if !rows.isEmpty {
-                Section {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(rows.sum(\.kcal).whole).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
-                        Text("kcal").foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(rows.sum(\.protein_g).whole) g protein").font(.subheadline).foregroundStyle(Color.protein)
+                HStack(spacing: 12) { ProgressView(); Text("Working it out…").foregroundStyle(.secondary) }
+            } else {
+                if let error {
+                    Section {
+                        Text(error)
+                        if !FoodAI.hasKey { Button("Add AI key") { settings = true } }
+                        Button("Enter it myself") { manual = true }
                     }
                 }
-                Section {
-                    ForEach($rows) { FoodRowView(row: $0) }
-                    .onDelete { rows.remove(atOffsets: $0) }
-                } footer: {
-                    Text("\(hidden.isEmpty ? "" : "Can't see: \(hidden). ")Photo estimates can easily be 20% off. Adjust the grams if you know better.")
+                if rows.isEmpty || question != sent {
+                    Button { typing = false; Task { await estimate() } } label: {
+                        Text(rows.isEmpty ? "Estimate calories" : "Update estimate").bold().frame(maxWidth: .infinity).padding(.vertical, 8)
+                    }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).disabled(photos.isEmpty || loading)
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
             }
-            Section {
-                TextField("Add a detail, like “fried in butter”", text: $note).onSubmit { if !note.isEmpty { Task { await estimate() } } }
-            }
         }
-        .sheet(isPresented: $manual) { FoodManualWithPhoto(image: image, date: date) { dismiss() } }
-        .onChange(of: settings) { _, open in if !open, FoodAI.hasKey, rows.isEmpty { Task { await estimate() } } }
+        .scrollDismissesKeyboard(.interactively)
+        .sheet(isPresented: $manual) { if let p = photos.first { FoodManualWithPhoto(image: p.image, date: date) { dismiss() } } }
+        .onChange(of: settings) { _, open in if !open, FoodAI.hasKey { error = nil } }
     }
 
-    private func use(_ i: UIImage) {
-        image = i.scaled(maxEdge: 1024)
-        Task { await estimate() }
+    @ViewBuilder private var result: some View {
+        Section {
+            HStack(alignment: .firstTextBaseline) {
+                Text(rows.sum(\.kcal).whole).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+                Text("kcal").foregroundStyle(.secondary)
+                Spacer()
+                Text("\(rows.sum(\.protein_g).whole) g protein").font(.subheadline).foregroundStyle(Color.protein)
+            }
+            ForEach($rows) { FoodRowView(row: $0) }.onDelete { rows.remove(atOffsets: $0) }
+        } footer: {
+            Text("\(hidden.isEmpty ? "" : "Can't see: \(hidden). ")Photo estimates can easily be 20% off. Adjust the grams if you know better.")
+        }
+    }
+
+    private var strip: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(photos) { p in
+                    Image(uiImage: p.image).resizable().scaledToFill().frame(width: 104, height: 104).clipShape(.rect(cornerRadius: 16)).accessibilityLabel("Attached photo")
+                        .overlay(alignment: .topTrailing) {
+                            Button { withAnimation { photos.removeAll { $0.id == p.id } } } label: {
+                                Image(systemName: "xmark.circle.fill").font(.title3).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6)).padding(5)
+                            }
+                            .buttonStyle(.plain).accessibilityLabel("Remove photo")
+                        }
+                }
+                if loading { ProgressView().frame(width: 104, height: 104) }
+                if photos.count < FoodChat.maxPhotos {
+                    Menu {
+                        Button("Photo library", systemImage: "photo.on.rectangle") { library = true }
+                        if CameraView.available { Button("Take photo", systemImage: "camera") { camera = true } }
+                    } label: {
+                        Image(systemName: "plus").font(.title2.bold()).foregroundStyle(Color.brand).frame(width: 104, height: 104).background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 16))
+                    }
+                    .accessibilityLabel("Add photo")
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden).disabled(busy)
+    }
+
+    private func attach(_ i: UIImage) {
+        guard photos.count < FoodChat.maxPhotos, let p = FoodChat.Photo(i) else { return }
+        withAnimation { photos.append(p) }
+    }
+
+    private func load(_ items: [PhotosPickerItem]) async {
+        loading = true; error = nil
+        defer { loading = false }
+        for item in items {
+            if let d = try? await item.loadTransferable(type: Data.self), let i = UIImage(data: d) { attach(i) } else { error = "Couldn't open one of the photos." }
+        }
     }
 
     private func estimate() async {
-        guard let image, !busy else { return }
+        guard !photos.isEmpty, !busy else { return }
         busy = true; error = nil
         defer { busy = false }
+        let asked = question
         do {
-            let r = try await FoodAI.estimate(image, note: note)
+            let r = try await FoodAI.estimate(photos.map(\.jpeg), note: asked[0])
             withAnimation { rows = r.items.map(FoodRow.init) }
+            sent = asked
             hidden = r.hidden.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-            if !r.is_food || r.items.isEmpty { error = "No food found in this photo." }
+            if !r.is_food || r.items.isEmpty { error = "No food found in the photos." }
         } catch is CancellationError {} catch { self.error = error.localizedDescription }
     }
 
     private func save() {
         let name = rows.prefix(3).map(\.item.name).joined(separator: ", ")
-        context.insert(FoodEntry(date: date, name: name, kcal: rows.sum(\.kcal), protein: rows.sum(\.protein_g), carbs: rows.sum(\.carbs_g), fat: rows.sum(\.fat_g), photo: image?.jpegData(compressionQuality: 0.7)))
+        context.insert(FoodEntry(date: date, name: name, kcal: rows.sum(\.kcal), protein: rows.sum(\.protein_g), carbs: rows.sum(\.carbs_g), fat: rows.sum(\.fat_g), photo: photos.first?.jpeg))
         dismiss()
     }
 }

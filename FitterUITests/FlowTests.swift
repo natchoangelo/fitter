@@ -138,7 +138,7 @@ final class FlowTests: XCTestCase {
         app.swipeDown()
         XCTAssertTrue(text(containing: "1,671").waitForExistence(timeout: 4), "1,216 + 455")
         tap(app.buttons["Snap food"])
-        XCTAssertTrue(app.staticTexts["Choose photo"].waitForExistence(timeout: 4) || app.buttons["Choose photo"].exists)
+        XCTAssertTrue(app.buttons["Choose photos"].waitForExistence(timeout: 4))
         shot("snap")
     }
 
@@ -191,6 +191,86 @@ final class FlowTests: XCTestCase {
         tap(app.buttons["Done"])
         XCTAssertTrue(text(containing: "1,335").waitForExistence(timeout: 4), "895 + 440")
         sleep(1); shot("chat-photo-diary")
+    }
+
+    /// Apple's picker runs in its own process, so its photos only take taps by position.
+    private func pickPhotos(_ n: Int) {
+        let all = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 15), "The library opens")
+        sleep(2)
+        for i in 0..<n { all.element(boundBy: i).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); usleep(500_000) }
+        app.buttons["Add"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    func testSnapSeveralPhotosWithWords() {
+        launch(["-demo", "-tab", "1", "-fakeai"])
+        tap(app.buttons["Snap food"])
+        tap(app.buttons["Choose photos"])
+        pickPhotos(2)
+        let photos = app.images.matching(identifier: "Attached photo")
+        XCTAssertTrue(photos.element(boundBy: 1).waitForExistence(timeout: 10), "Two photos")
+        XCTAssertFalse(app.staticTexts["1,200"].exists, "Nothing is sent before you say so")
+        sleep(1); shot("snap-two")
+        tap(app.buttons["Estimate calories"])
+        XCTAssertTrue(app.staticTexts["1,200"].waitForExistence(timeout: 6))
+        XCTAssertTrue(text(containing: "Biscuit from 2 photos").exists)
+        let field = app.textViews["What is it, and how much did you eat?"].exists ? app.textViews["What is it, and how much did you eat?"] : app.textFields["What is it, and how much did you eat?"]
+        tap(field); app.typeText("1 of the 10 in the pack")
+        sleep(1); shot("snap-words")
+        app.swipeUp()
+        tap(app.buttons["Update estimate"])
+        XCTAssertTrue(app.staticTexts["120"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["Update estimate"].exists)
+        sleep(1); shot("snap-result")
+        tap(app.buttons["Save"])
+        XCTAssertTrue(text(containing: "1,015").waitForExistence(timeout: 4), "895 + 120")
+    }
+
+    func testBarcodeAndEatAgain() {
+        launch(["-demo", "-tab", "1", "-fakeai"])
+        tap(app.buttons["Scan barcode"])
+        tap(app.textFields["Barcode number"]); app.typeText("3017620422004")
+        XCTAssertFalse(app.buttons["Find"].isEnabled, "The check digit is wrong")
+        app.typeText(XCUIKeyboardKey.delete.rawValue + "3")
+        shot("scan")
+        tap(app.buttons["Find"])
+        XCTAssertTrue(app.staticTexts["Oat biscuits"].waitForExistence(timeout: 6))
+        tap(app.textFields["Pieces eaten"]); app.typeText("1")
+        tap(app.textFields["Pieces in the pack"]); app.typeText("10")
+        XCTAssertTrue(app.staticTexts["120"].waitForExistence(timeout: 4), "A tenth of 250 g at 480 kcal")
+        sleep(1); shot("scan-amount")
+        tap(app.buttons["Save"])
+        XCTAssertTrue(text(containing: "1,015").waitForExistence(timeout: 4), "895 + 120")
+        sleep(1); shot("food-again")
+        // One tap, and back again.
+        let dinner = button("Eat again: Dinner")
+        if !dinner.isHittable { app.swipeUp(velocity: .slow) }
+        tap(dinner)
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
+        XCTAssertFalse(dinner.exists, "Already on today's list")
+        shot("again-undo")
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(dinner.waitForExistence(timeout: 4))
+        XCTAssertTrue(text(containing: "1,015").exists)
+    }
+
+    func testReminders() {
+        launch(["-demo"])
+        tap(app.buttons["Settings"])
+        let weigh = app.switches["Weigh in"]
+        XCTAssertTrue(app.buttons["Brutal"].waitForExistence(timeout: 4))
+        sleep(1); shot("reminders-off")
+        if !weigh.exists { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(weigh.waitForExistence(timeout: 4))
+        func flip() { weigh.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        if weigh.value as? String == "1" { flip(); sleep(1) }
+        flip()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        XCTAssertTrue(text(containing: "Next: ").waitForExistence(timeout: 6), "iOS has one waiting")
+        sleep(1); shot("reminders")
+        flip()
+        XCTAssertTrue(text(containing: "Next: ").waitForNonExistence(timeout: 6))
     }
 
     func testFoodChatWithoutKey() {

@@ -17,6 +17,7 @@ struct FitterApp: App {
         if demo { Demo.fill(container.mainContext) }
         #endif
         _health = State(initialValue: Health(demo: demo))
+        Notifier.shared.start()
     }
 
     var body: some Scene {
@@ -38,6 +39,8 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var tab = RootView.firstTab
     @State private var checkup = false
+    @AppStorage("reminders") private var reminders = ReminderPrefs()
+    @AppStorage("tone") private var tone = Tone.brutal
 
     var body: some View {
         ZStack {
@@ -51,6 +54,8 @@ struct RootView: View {
                     }
                     .onChange(of: !profile.checkupOffered && !health.asking, initial: true) { _, ready in if ready { checkup = true } }
                     .sheet(isPresented: $checkup) { CheckupView(coach: coach) }
+                    .onChange(of: Reminder.plan(coach, reminders, tone: tone), initial: true) { _, plan in Task { await Notifier.shared.schedule(plan) } }
+                    .onChange(of: Notifier.shared.tab, initial: true) { _, t in if let t { tab = t; Notifier.shared.tab = nil } }
                 }
             } else {
                 OnboardingView()

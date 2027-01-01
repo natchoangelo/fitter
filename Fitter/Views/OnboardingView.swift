@@ -83,6 +83,7 @@ struct SettingsView: View {
                 Section {
                     Picker("Tone", selection: $tone) { ForEach(Tone.allCases) { Text($0.label).tag($0) } }.pickerStyle(.segmented)
                 } header: { Text("Motivation") } footer: { Text("The line at the top of Today. Brutal insults you and swears. Switch it down on days that isn't funny.") }
+                ReminderSection()
                 Section("You") {
                     DatePicker("Born", selection: $profile.born, in: ...Date.now, displayedComponents: .date)
                     Picker("Sex", selection: $profile.sexRaw) { ForEach(Sex.allCases) { Text($0.label).tag($0.rawValue) } }
@@ -97,7 +98,7 @@ struct SettingsView: View {
                         Button { healthHelp = true } label: { LabeledContent("Apple Health", value: health.link.rawValue) }.foregroundStyle(Color.primary)
                     }
                 } footer: {
-                    Text("Food photos and what you write in the food chat are sent to Anthropic for the estimate. Body photos, weight and measurements are sent only when you ask the trainer for a review. Your food, weight and training history is sent only when you ask for a forecast.")
+                    Text("Food photos and what you write in the food chat are sent to Anthropic for the estimate. A scanned barcode number is sent to Open Food Facts. Body photos, weight and measurements are sent only when you ask the trainer for a review. Your food, weight and training history is sent only when you ask for a forecast.")
                 }
                 Section {
                     Text("Fitter gives estimates, not medical advice. Stop training and see a doctor if you get chest pain, dizziness or unusual breathlessness.").font(.footnote).foregroundStyle(.secondary)

@@ -263,7 +263,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Fitter;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos and photos of your food.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos and photos of your food, and scan barcodes.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, steps, calories burned, resting heart rate and cardio fitness.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record sound with your progress videos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -291,7 +291,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Fitter;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos and photos of your food.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos and photos of your food, and scan barcodes.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, steps, calories burned, resting heart rate and cardio fitness.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record sound with your progress videos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

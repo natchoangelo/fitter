@@ -3,7 +3,7 @@
 An iPhone app for getting lean: calories, weight, photos, measurements and simple training. Tap any number to see the maths behind it.
 
 - **Today**: calories left, burned vs eaten live from Apple Watch, weight trend, an AI forecast from your habits, today's session, challenges, longevity markers
-- **Food**: tell the chat what you ate, with photos if you like, for an AI estimate. Correct it, save it. Or enter it by hand. Plus 11 lazy meals
+- **Food**: tell the chat what you ate, or send up to 4 photos with a few words ("1 of the 10 in the pack"), for an AI estimate. Correct it, save it. Scan a barcode, log a usual meal again with one tap, or enter it by hand. Plus 11 lazy meals
 - **Body**: weight chart, progress photos and videos, comparison slider, a guided body check with scale and tape (body fat, fat and lean kilos, 10 measurements), and an AI trainer that looks at your photos and says what to work on
 - **Train**: 3 strength sessions and 3 incline walks a week, gym or home, with animated demos. Swap any day between strength, walk and rest. Every workout is kept in a log
 
@@ -19,7 +19,7 @@ With a free Apple ID the app stops opening after 7 days until you run it again f
 
 ## AI key
 
-Paste an Anthropic API key in Settings inside the app. It is stored in the phone's Keychain. **Never put a key in this repo.** Food photos and what you write in the food chat are sent to Anthropic for the estimate. When you ask the trainer for a review, the body photos you pick, your measurements and a training summary are sent too, and only then. When you ask for a forecast, your age, sex, height, waist and the last 4 weeks of weigh-ins, calories, meal names and workouts are sent, and only then. Everything else stays on the phone.
+Paste an Anthropic API key in Settings inside the app. It is stored in the phone's Keychain. **Never put a key in this repo.** Food photos and what you write in the food chat are sent to Anthropic for the estimate. When you ask the trainer for a review, the body photos you pick, your measurements and a training summary are sent too, and only then. When you ask for a forecast, your age, sex, height, waist and the last 4 weeks of weigh-ins, calories, meal names and workouts are sent, and only then. A scanned barcode number is looked up at [Open Food Facts](https://world.openfoodfacts.org) (data under the ODbL), without anything about you. Everything else stays on the phone.
 
 ## iCloud sync (off)
 
