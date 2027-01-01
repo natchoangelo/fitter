@@ -17,6 +17,12 @@ struct Product: Equatable {
         guard let pack, eaten > 0, pieces > 0 else { return nil }
         return pack * eaten / pieces
     }
+    /// Servings in the pack, when they divide it evenly: 400 g of bread at 57 g is 7.
+    var servings: Double? {
+        guard let pack, let serving else { return nil }
+        let n = (pack / serving).rounded()
+        return n >= 2 && abs(pack / serving - n) <= 0.15 ? n : nil
+    }
     var usual: Double { serving ?? pack.flatMap { $0 <= 150 ? $0 : nil } ?? 100 }
 }
 
@@ -81,7 +87,7 @@ enum FoodFacts {
 
     #if DEBUG
     private static let fake = Data("""
-    {"product":{"product_name":"Oat biscuits","brands":"Test Bakery","product_quantity":"250","product_quantity_unit":"g",
+    {"product":{"product_name":"Oat biscuits","brands":"Test Bakery","product_quantity":"250","product_quantity_unit":"g","serving_quantity":25,
     "nutriments":{"energy-kcal_100g":480,"proteins_100g":8,"carbohydrates_100g":60,"fat_100g":22}},"status":1}
     """.utf8)
     #endif

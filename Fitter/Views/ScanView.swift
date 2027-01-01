@@ -79,11 +79,11 @@ struct ScanSheet: View {
                 field("Pieces eaten", $eaten)
                 field("Pieces in the pack", $pieces)
                 field("Pack size in \(p.unit)", $pack)
-            } footer: { Text("Ate 1 of 10? Fill in 1 and 10.\(pack == nil ? " The pack size isn't in the database, so copy it from the pack." : "")") }
+            } footer: { Text(p.servings.map { "One serving is \(p.serving?.short ?? "") \(p.unit), so the pack holds about \($0.whole). If a serving is 2 slices or pieces, change the numbers." } ?? "Ate 1 of 10? Fill in 1 and 10.\(pack == nil ? " The pack size isn't in the database, so copy it from the pack." : "")") }
             Section {
                 field("Amount in \(p.unit)", $amount)
-                if let s = p.serving { Button("One serving, \(s.whole) \(p.unit)") { set(s) } }
-                if let pack { Button("Whole pack, \(pack.whole) \(p.unit)") { set(pack) } }
+                if let s = p.serving { Button("One serving, \(s.whole) \(p.unit)") { set(s, pieces: p.servings == nil ? nil : 1, of: p.servings) } }
+                if let pack { Button("Whole pack, \(pack.whole) \(p.unit)") { set(pack, pieces: pieces, of: pieces) } }
             } footer: {
                 Text("\(p.kcal.whole) kcal per 100 \(p.unit). From Open Food Facts, filled in by volunteers, so compare it with the label once.")
             }
@@ -99,7 +99,7 @@ struct ScanSheet: View {
         LabeledContent(name) { TextField(name, value: value, format: .number, prompt: Text("–")).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
     }
 
-    private func set(_ v: Double) { eaten = nil; pieces = nil; withAnimation { amount = v } }
+    private func set(_ v: Double, pieces n: Double?, of all: Double?) { eaten = n; pieces = all; withAnimation { amount = v } }
 
     private func look(_ c: String) async {
         guard !busy, FoodFacts.valid(c) else { return }
@@ -107,7 +107,7 @@ struct ScanSheet: View {
         defer { busy = false }
         do {
             let p = try await FoodFacts.product(c)
-            amount = p.usual; pack = p.pack
+            amount = p.usual; pack = p.pack; pieces = p.servings; eaten = pieces == nil ? nil : 1
             withAnimation { product = p }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch is CancellationError {} catch { self.error = error.localizedDescription }

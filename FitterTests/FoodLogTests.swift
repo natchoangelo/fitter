@@ -46,6 +46,15 @@ struct FoodFactsTests {
         #expect(p.usual == 30)
     }
 
+    @Test func countsTheServingsInAPack() {
+        func servings(_ pack: Double?, _ serving: Double?) -> Double? { Product(name: "", brand: "", unit: "g", kcal: 1, pack: pack, serving: serving).servings }
+        #expect(servings(400, 57) == 7)
+        #expect(servings(250, 25) == 10)
+        #expect(servings(400, 30) == nil, "13.3 isn't a number of pieces")
+        #expect(servings(330, 330) == nil)
+        #expect(servings(nil, 57) == nil && servings(400, nil) == nil)
+    }
+
     @Test func copesWithGaps() throws {
         let p = try parse(#"{"product_name":"","brands":"Cola","product_quantity":330,"product_quantity_unit":"ml","nutriments":{"energy-kj_100g":180}}"#)
         #expect(p.name == "Cola" && p.unit == "ml" && p.kcal.rounded() == 43 && p.protein == nil && p.usual == 100)
