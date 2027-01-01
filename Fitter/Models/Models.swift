@@ -109,8 +109,22 @@ import SwiftData
     var advice: Advice? { try? JSONDecoder().decode(Advice.self, from: data) }
 }
 
+/// An AI forecast, kept so it can be checked against what really happened.
+@Model final class ForecastLog {
+    var date: Date = Date()
+    /// Trend weight on that day.
+    var kg: Double = 0
+    var data: Data = Data()
+    init(date: Date = .now, kg: Double, forecast: Forecast) {
+        self.date = date
+        self.kg = kg
+        data = (try? JSONEncoder().encode(forecast)) ?? Data()
+    }
+    var forecast: Forecast? { try? JSONDecoder().decode(Forecast.self, from: data) }
+}
+
 enum Store {
-    static let schema = Schema([Profile.self, WeighIn.self, FoodEntry.self, BodyShot.self, Measurement.self, WorkoutLog.self, TrainerReview.self])
+    static let schema = Schema([Profile.self, WeighIn.self, FoodEntry.self, BodyShot.self, Measurement.self, WorkoutLog.self, TrainerReview.self, ForecastLog.self])
 
     /// Change to `.automatic` once the iCloud capability is added (see README).
     static let cloud: ModelConfiguration.CloudKitDatabase = .none

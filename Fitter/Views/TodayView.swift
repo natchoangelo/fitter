@@ -20,6 +20,7 @@ struct TodayView: View {
                     if let line = Motivation.line(coach, tone: tone, skip: skip) { shout(line) }
                     fuel
                     weight
+                    ForecastCard(coach: coach)
                     training
                     HStack(spacing: 14) {
                         Tile(label: "Fat lost on paper", value: (coach.banked / Engine.kcalPerKg).two, unit: "kg", symbol: "equal.circle.fill").explains(coach.bankedInsight)

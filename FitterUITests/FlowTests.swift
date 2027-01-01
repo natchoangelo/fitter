@@ -256,6 +256,27 @@ final class FlowTests: XCTestCase {
         sleep(1); shot("trainer-train")
     }
 
+    func testForecast() {
+        launch(["-demo"])
+        tap(app.buttons["forecast"])
+        XCTAssertTrue(app.buttons["Add AI key"].waitForExistence(timeout: 4), "Maths works without a key, AI asks for one")
+        app.terminate()
+        launch(["-demo", "-fakeai"])
+        XCTAssertTrue(app.buttons["forecast"].waitForExistence(timeout: 6))
+        shot("forecast-before")
+        tap(app.buttons["forecast"])
+        sleep(1); shot("forecast-ask")
+        tap(app.buttons["Get AI forecast"])
+        XCTAssertTrue(text(containing: "What would help most").waitForExistence(timeout: 6))
+        sleep(1); shot("forecast")
+        app.swipeUp()
+        sleep(1); shot("forecast-2")
+        XCTAssertTrue(app.buttons["Update forecast"].exists)
+        tap(app.buttons["Done"])
+        XCTAssertTrue(text(containing: "AI forecast").waitForExistence(timeout: 4))
+        sleep(1); shot("forecast-card")
+    }
+
     func testSettings() {
         launch(["-demo"])
         tap(app.buttons["Settings"])

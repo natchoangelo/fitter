@@ -203,6 +203,7 @@ enum FakeAI {
         let sent = try JSONSerialization.jsonObject(with: body) as? [String: Any]
         let format = (sent?["output_config"] as? [String: Any])?["format"] as? [String: Any]
         if ((format?["schema"] as? [String: Any])?["properties"] as? [String: Any])?["focus"] != nil { return try trainer() }
+        if ((format?["schema"] as? [String: Any])?["properties"] as? [String: Any])?["points"] != nil { return try forecast() }
         let messages = sent?["messages"] as? [[String: Any]] ?? []
         let again = messages.count > 1
         let photos = (messages.last?["content"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "image" }.count
@@ -212,6 +213,16 @@ enum FakeAI {
         "reply":"\(again ? "Changed it to a 200 g fillet." : "\(photos > 0 ? "Got \(photos) photo. " : "")I assumed one plain 125 g fillet. Was there any sauce or butter?")",
         "items":[\(salmon),{"name":"Cooked rice","grams":100,"kcal":130,"protein_g":3,"carbs_g":28,"fat_g":0},
         {"name":"Spinach","grams":100,"kcal":25,"protein_g":3,"carbs_g":1,"fat_g":0},{"name":"Green beans","grams":100,"kcal":35,"protein_g":2,"carbs_g":5,"fat_g":0}]}
+        """
+        return try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": text]]])
+    }
+
+    private static func forecast() throws -> Data {
+        let text = """
+        {"headline":"You're heading for about 88 kg by spring, slower than so far.",
+        "points":[{"weeks":4,"kg":91.6,"low":90.9,"high":92.4},{"weeks":8,"kg":89.9,"low":88.6,"high":91.3},{"weeks":12,"kg":88.4,"low":86.5,"high":90.4}],
+        "reasons":["You average about 2,240 kcal on logged days.","You train 6 days a week, and hardly miss one.","Dinner is your biggest meal, at about 1,080 kcal."],
+        "change":"Swap part of dinner for vegetables to save about 150 kcal a day.","change_kg":86.9}
         """
         return try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": text]]])
     }

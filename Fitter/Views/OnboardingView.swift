@@ -90,7 +90,7 @@ struct SettingsView: View {
                     Button { keySheet = true } label: { LabeledContent("AI key", value: hasKey ? "Added" : "None") }.foregroundStyle(Color.primary)
                     Button("Connect Apple Health") { Task { await health.connect(context) } }.disabled(!health.available)
                 } footer: {
-                    Text("Food photos and what you write in the food chat are sent to Anthropic for the estimate. Body photos, weight and measurements are sent only when you ask the trainer for a review.")
+                    Text("Food photos and what you write in the food chat are sent to Anthropic for the estimate. Body photos, weight and measurements are sent only when you ask the trainer for a review. Your food, weight and training history is sent only when you ask for a forecast.")
                 }
                 Section {
                     Text("Fitter gives estimates, not medical advice. Stop training and see a doctor if you get chest pain, dizziness or unusual breathlessness.").font(.footnote).foregroundStyle(.secondary)
