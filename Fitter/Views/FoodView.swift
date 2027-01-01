@@ -10,11 +10,13 @@ struct FoodView: View {
     @State private var sheet: Sheet?
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var kind: MealIdea.Kind = .drink
+    @State private var chat = FoodChat()
 
     enum Sheet: Identifiable {
-        case photo, manual, edit(FoodEntry), idea(MealIdea)
+        case chat, photo, manual, edit(FoodEntry), idea(MealIdea)
         var id: String {
             switch self {
+            case .chat: "chat"
             case .photo: "photo"
             case .manual: "manual"
             case .edit(let e): "edit\(e.persistentModelID.hashValue)"
@@ -31,13 +33,18 @@ struct FoodView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     week
-                    HStack(spacing: 12) {
-                        Button { sheet = .photo } label: { Label("Snap food", systemImage: "camera.fill").bold().frame(maxWidth: .infinity).padding(.vertical, 10) }
-                            .buttonStyle(.borderedProminent)
-                        Button { sheet = .manual } label: { Image(systemName: "plus").bold().padding(.vertical, 10).padding(.horizontal, 6) }
-                            .buttonStyle(.bordered).accessibilityLabel("Add food by hand")
+                    HStack(spacing: 10) {
+                        Button { sheet = .chat } label: {
+                            Label("What did you eat?", systemImage: "bubble.left.fill").foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, 18)
+                                .background(Color(.secondarySystemGroupedBackground), in: .capsule)
+                        }
+                        Button { sheet = .photo } label: { Image(systemName: "camera.fill").foregroundStyle(.white).frame(width: 52, height: 52).background(Color.brand, in: .circle) }
+                            .accessibilityLabel("Snap food")
+                        Button { sheet = .manual } label: { Image(systemName: "plus").bold().foregroundStyle(Color.brand).frame(width: 52, height: 52).background(Color.brand.opacity(0.15), in: .circle) }
+                            .accessibilityLabel("Add food by hand")
                     }
-                    .buttonBorderShape(.capsule)
+                    .buttonStyle(PressStyle())
                     diary
                     ideas
                 }
@@ -45,8 +52,12 @@ struct FoodView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Food")
+            // Left open overnight, the screen moves on to the new day.
+            .onChange(of: coach.today) { old, new in if day == old { day = new } }
+            .onChange(of: day) { chat = FoodChat() }
             .sheet(item: $sheet) { s in
                 switch s {
+                case .chat: FoodChatView(chat: chat, coach: coach, date: stamp) { chat = FoodChat() }
                 case .photo: FoodPhotoSheet(date: stamp)
                 case .manual: FoodEditSheet(entry: nil, date: stamp)
                 case .edit(let e): FoodEditSheet(entry: e, date: e.date)
@@ -266,6 +277,38 @@ struct FoodEditSheet: View {
     }
 }
 
+/// One estimated food. Changing the weight scales everything else with it.
+struct FoodRow: Identifiable {
+    let id = UUID()
+    var item: FoodEstimate.Item
+    var grams: Double
+    init(_ item: FoodEstimate.Item) { self.item = item; grams = max(1, item.grams.rounded()) }
+    var ratio: Double { grams / item.grams }
+}
+
+extension [FoodRow] {
+    func sum(_ k: KeyPath<FoodEstimate.Item, Double>) -> Double { reduce(0) { $0 + $1.item[keyPath: k] * $1.ratio } }
+}
+
+struct FoodRowView: View {
+    @Binding var row: FoodRow
+    var locked = false
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.item.name)
+                Text("\((row.item.kcal * row.ratio).whole) kcal").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer()
+            if locked {
+                Text("\(row.grams.whole) g").foregroundStyle(.secondary).monospacedDigit()
+            } else {
+                Stepper("\(row.grams.whole) g", value: $row.grams, in: 1...5000, step: max(5, (row.item.grams / 10 / 5).rounded() * 5)).fixedSize().monospacedDigit()
+            }
+        }
+    }
+}
+
 /// Photo → estimate → you correct it → saved.
 struct FoodPhotoSheet: View {
     var date: Date
@@ -275,24 +318,12 @@ struct FoodPhotoSheet: View {
     @State private var pick: PhotosPickerItem?
     @State private var camera = false
     @State private var note = ""
-    @State private var rows: [Row] = []
+    @State private var rows: [FoodRow] = []
     @State private var hidden = ""
     @State private var busy = false
     @State private var error: String?
     @State private var manual = false
     @State private var settings = false
-
-    struct Row: Identifiable {
-        let id = UUID()
-        var item: FoodEstimate.Item
-        var grams: Double
-        /// Changing the weight scales everything else with it.
-        var ratio: Double { grams / item.grams }
-        var kcal: Double { item.kcal * ratio }
-    }
-
-    private var total: Double { rows.reduce(0) { $0 + $1.kcal } }
-    private func sum(_ k: KeyPath<FoodEstimate.Item, Double>) -> Double { rows.reduce(0) { $0 + $1.item[keyPath: k] * $1.ratio } }
 
     var body: some View {
         NavigationStack {
@@ -340,23 +371,14 @@ struct FoodPhotoSheet: View {
             if !rows.isEmpty {
                 Section {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(total.whole).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+                        Text(rows.sum(\.kcal).whole).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
                         Text("kcal").foregroundStyle(.secondary)
                         Spacer()
-                        Text("\(sum(\.protein_g).whole) g protein").font(.subheadline).foregroundStyle(Color.protein)
+                        Text("\(rows.sum(\.protein_g).whole) g protein").font(.subheadline).foregroundStyle(Color.protein)
                     }
                 }
                 Section {
-                    ForEach($rows) { $row in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(row.item.name)
-                                Text("\(row.kcal.whole) kcal").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
-                            }
-                            Spacer()
-                            Stepper("\(row.grams.whole) g", value: $row.grams, in: 5...3000, step: max(5, (row.item.grams / 10 / 5).rounded() * 5)).fixedSize().monospacedDigit()
-                        }
-                    }
+                    ForEach($rows) { FoodRowView(row: $0) }
                     .onDelete { rows.remove(atOffsets: $0) }
                 } footer: {
                     Text("\(hidden.isEmpty ? "" : "Can't see: \(hidden). ")Photo estimates can easily be 20% off. Adjust the grams if you know better.")
@@ -381,7 +403,7 @@ struct FoodPhotoSheet: View {
         defer { busy = false }
         do {
             let r = try await FoodAI.estimate(image, note: note)
-            withAnimation { rows = r.items.map { Row(item: $0, grams: $0.grams.rounded()) } }
+            withAnimation { rows = r.items.map(FoodRow.init) }
             hidden = r.hidden.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
             if !r.is_food || r.items.isEmpty { error = "No food found in this photo." }
         } catch is CancellationError {} catch { self.error = error.localizedDescription }
@@ -389,7 +411,7 @@ struct FoodPhotoSheet: View {
 
     private func save() {
         let name = rows.prefix(3).map(\.item.name).joined(separator: ", ")
-        context.insert(FoodEntry(date: date, name: name, kcal: total, protein: sum(\.protein_g), carbs: sum(\.carbs_g), fat: sum(\.fat_g), photo: image?.jpegData(compressionQuality: 0.7)))
+        context.insert(FoodEntry(date: date, name: name, kcal: rows.sum(\.kcal), protein: rows.sum(\.protein_g), carbs: rows.sum(\.carbs_g), fat: rows.sum(\.fat_g), photo: image?.jpegData(compressionQuality: 0.7)))
         dismiss()
     }
 }

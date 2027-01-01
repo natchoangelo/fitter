@@ -3,7 +3,7 @@
 An iPhone app for getting lean: calories, weight, photos, measurements and simple training. Tap any number to see the maths behind it.
 
 - **Today**: calories left, weight trend, today's session, challenges, longevity markers
-- **Food**: snap a meal for an AI estimate, correct it, save it. Or type it in. Plus 11 lazy meals
+- **Food**: tell the chat what you ate, or snap a photo, for an AI estimate. Correct it, save it. Or enter it by hand. Plus 11 lazy meals
 - **Body**: weight chart, progress photos and videos, comparison slider, measurements
 - **Train**: 3 strength sessions and 3 incline walks a week, gym or home, with animated demos
 
@@ -19,7 +19,7 @@ With a free Apple ID the app stops opening after 7 days until you run it again f
 
 ## Food AI
 
-Paste an Anthropic API key in Settings inside the app. It is stored in the phone's Keychain. **Never put a key in this repo.** Each photo you snap is sent to Anthropic for the estimate. Everything else stays on the phone.
+Paste an Anthropic API key in Settings inside the app. It is stored in the phone's Keychain. **Never put a key in this repo.** Food photos and what you write in the food chat are sent to Anthropic for the estimate. Everything else stays on the phone.
 
 ## iCloud sync (off)
 
@@ -32,7 +32,7 @@ Until this is on, the data exists only on the phone: deleting the app deletes it
 
 Press ⌘U in Xcode. Unit tests cover the maths, UI tests walk through the main flows with made-up data.
 
-To see the app with made-up data, add the launch argument `-demo` (nothing is saved). `-gallery` shows every exercise figure.
+To see the app with made-up data, add the launch argument `-demo` (nothing is saved). `-fakeai` gives canned AI replies without a key. `-gallery` shows every exercise figure.
 
 ## Where things are
 

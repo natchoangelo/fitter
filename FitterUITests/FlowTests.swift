@@ -93,6 +93,38 @@ final class FlowTests: XCTestCase {
         shot("snap")
     }
 
+    func testFoodChat() {
+        launch(["-demo", "-tab", "1", "-fakeai"])
+        sleep(1); shot("food")
+        tap(app.buttons["What did you eat?"])
+        let field = app.textViews["What did you eat?"].exists ? app.textViews["What did you eat?"] : app.textFields["What did you eat?"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        shot("chat-empty")
+        field.tap(); app.typeText("I ate a piece of frozen salmon from Picard, a little bit of rice with spinach and some green beans")
+        tap(app.buttons["Send"])
+        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 6))
+        sleep(1); shot("chat-estimate")
+        XCTAssertTrue(app.staticTexts["440"].isHittable, "The total is on screen")
+        tap(app.buttons["Add"])
+        XCTAssertTrue(text(containing: "In your diary").waitForExistence(timeout: 4))
+        shot("chat-added")
+        field.tap(); app.typeText("The salmon was more like 200 g")
+        tap(app.buttons["Send"])
+        XCTAssertTrue(app.buttons["Update"].waitForExistence(timeout: 6))
+        sleep(1); shot("chat-correction")
+        tap(app.buttons["Update"])
+        tap(app.buttons["Done"])
+        XCTAssertTrue(text(containing: "1,485").waitForExistence(timeout: 4), "895 + 590, counted once")
+        shot("chat-diary")
+    }
+
+    func testFoodChatWithoutKey() {
+        launch(["-demo", "-tab", "1"])
+        tap(app.buttons["What did you eat?"])
+        XCTAssertTrue(app.buttons["Add AI key"].waitForExistence(timeout: 4))
+        shot("chat-nokey")
+    }
+
     func testStrengthSession() {
         launch(["-demo", "-tab", "3"])
         tap(button("Monday"))

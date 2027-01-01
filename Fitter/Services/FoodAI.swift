@@ -9,6 +9,8 @@ struct FoodEstimate: Decodable {
         var protein_g: Double
         var carbs_g: Double
         var fat_g: Double
+
+        var plausible: Bool { grams > 0 && grams < 5000 && (0...6000).contains(kcal) && protein_g >= 0 }
     }
     var is_food: Bool
     var items: [Item]
@@ -16,32 +18,55 @@ struct FoodEstimate: Decodable {
     var hidden: String
 }
 
+struct ChatAnswer: Decodable {
+    var reply: String
+    var title: String
+    var items: [FoodEstimate.Item]
+    /// Replaces the last meal instead of being a new one.
+    var corrects_previous: Bool
+}
+
 enum FoodAIError: LocalizedError {
     case noKey, badKey, billing, busy, offline, refused, unreadable, other(Int)
     var errorDescription: String? {
         switch self {
-        case .noKey: "Add your AI key in Settings to read photos."
+        case .noKey: "Add your AI key first."
         case .badKey: "The AI key was rejected. Check it in Settings."
         case .billing: "The AI account needs credit."
         case .busy: "The AI service is busy. Try again in a moment."
         case .offline: "No connection. Try again, or enter it yourself."
-        case .refused: "The AI couldn't read this photo. Enter it yourself."
+        case .refused: "The AI couldn't answer this one. Enter it yourself."
         case .unreadable: "The answer was incomplete. Try again."
         case .other(let code): "The AI service returned error \(code)."
         }
     }
 }
 
-/// Sends one food photo to Claude and gets back a structured estimate.
+/// Sends a food photo or a chat to Claude and gets back a structured estimate.
 enum FoodAI {
     static let model = "claude-opus-5-6"
 
-    static var hasKey: Bool { Keychain.read() != nil }
+    static var hasKey: Bool { fake || Keychain.read() != nil }
+
+    /// UI tests use canned replies: -fakeai
+    private static var fake: Bool {
+        #if DEBUG
+        CommandLine.arguments.contains("-fakeai")
+        #else
+        false
+        #endif
+    }
 
     static func estimate(_ image: UIImage, note: String) async throws -> FoodEstimate {
-        guard let key = Keychain.read() else { throw FoodAIError.noKey }
         guard let jpeg = image.scaled(maxEdge: 1024).jpegData(compressionQuality: 0.8) else { throw FoodAIError.unreadable }
+        return try parse(await send(JSONSerialization.data(withJSONObject: body(jpeg: jpeg, note: note))))
+    }
 
+    static func send(_ body: Data) async throws -> Data {
+        #if DEBUG
+        if fake { try await Task.sleep(for: .seconds(0.4)); return try FakeAI.reply(to: body) }
+        #endif
+        guard let key = Keychain.read() else { throw FoodAIError.noKey }
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
         request.timeoutInterval = 90
@@ -49,33 +74,45 @@ enum FoodAI {
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body(jpeg: jpeg, note: note))
+        request.httpBody = body
 
         let data: Data, response: URLResponse
         do { (data, response) = try await URLSession.shared.data(for: request) } catch is CancellationError { throw CancellationError() } catch { throw FoodAIError.offline }
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
-        case 200: break
+        case 200: return data
         case 400 where String(decoding: data, as: UTF8.self).contains("credit balance"): throw FoodAIError.billing
         case 401, 403: throw FoodAIError.badKey
         case 402: throw FoodAIError.billing
         case 429, 500, 504, 529: throw FoodAIError.busy
         case let code: throw FoodAIError.other(code)
         }
-        return try parse(data)
     }
 
-    static func body(jpeg: Data, note: String) -> [String: Any] {
+    private static let text: [String: Any] = ["type": "string"]
+    private static let flag: [String: Any] = ["type": "boolean"]
+    private static let items: [String: Any] = {
         let number: [String: Any] = ["type": "number"]
-        let text: [String: Any] = ["type": "string"]
-        let item: [String: Any] = [
+        return ["type": "array", "items": [
             "type": "object", "additionalProperties": false,
             "required": ["name", "grams", "kcal", "protein_g", "carbs_g", "fat_g"],
             "properties": ["name": text, "grams": number, "kcal": number, "protein_g": number, "carbs_g": number, "fat_g": number],
+        ] as [String: Any]]
+    }()
+
+    private static func request(_ messages: [[String: Any]], fields: [String: Any], system: String? = nil) -> [String: Any] {
+        let schema: [String: Any] = ["type": "object", "additionalProperties": false, "required": fields.keys.sorted(), "properties": fields]
+        var body: [String: Any] = [
+            "model": model,
+            "max_tokens": 16000,
+            "fallbacks": "default",
+            "output_config": ["effort": "low", "format": ["type": "json_schema", "schema": schema]],
+            "messages": messages,
         ]
-        let schema: [String: Any] = [
-            "type": "object", "additionalProperties": false, "required": ["is_food", "items", "hidden"],
-            "properties": ["is_food": ["type": "boolean"], "items": ["type": "array", "items": item], "hidden": text],
-        ]
+        body["system"] = system
+        return body
+    }
+
+    static func body(jpeg: Data, note: String) -> [String: Any] {
         var prompt = """
         Estimate the calories in this meal for a food diary. List each food or drink separately with its most likely \
         weight in grams as served, and its energy and macros for that weight. Judge portions from the plate, cutlery and \
@@ -84,32 +121,88 @@ enum FoodAI {
         such as cooking oil. If there is no food or drink, set is_food to false and return no items.
         """
         if !note.isEmpty { prompt += "\n\nThe person eating it adds: \(note)" }
-        return [
-            "model": model,
-            "max_tokens": 16000,
-            "fallbacks": "default",
-            "output_config": ["effort": "low", "format": ["type": "json_schema", "schema": schema]],
-            "messages": [["role": "user", "content": [
-                ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]],
-                ["type": "text", "text": prompt],
-            ]]],
-        ]
+        return request([["role": "user", "content": [
+            ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]],
+            ["type": "text", "text": prompt],
+        ]]], fields: ["is_food": flag, "items": items, "hidden": text])
+    }
+
+    /// Stays the same for a whole chat: Claude rejects a conversation whose start was changed.
+    private static let chatRules = """
+    You are the food diary inside a calorie app. The person tells you what they ate or drank, often by voice and \
+    loosely. Work out the calories.
+
+    "items": each food or drink separately, with its most likely weight in grams as eaten, and its energy and macros \
+    for that weight. Use what you know about named brands and shops. When an amount is missing, assume a normal adult \
+    portion instead of asking. Count only what this person ate. Include likely cooking oil or butter as its own item \
+    when the dish normally has it. Give your best middle estimate, not a low one. Names: short.
+
+    "title": the meal in 2 to 5 words.
+
+    "reply": one or two short, friendly sentences. Say the assumption that matters most. If one detail would change the \
+    total a lot, ask for it, but still give your estimate now. Don't repeat the calories or list the items: the app \
+    shows them under your reply. No praise, no moralizing, no markdown.
+
+    "corrects_previous": true when this message changes or adds to the meal you last estimated. Then return that whole \
+    meal again with the change. False for a different meal.
+
+    If the message isn't about something eaten, answer briefly in "reply" and return no items and an empty title. You \
+    can't change the diary yourself: the person taps a button to add each meal, and deletes meals in the Food tab. Meals \
+    go on the day that is open there, so if they mention another day, tell them to pick that day first.
+
+    Write in the language the person uses.
+    """
+
+    static func body(chat: [[String: Any]]) -> [String: Any] {
+        request(chat, fields: ["reply": text, "title": text, "items": items, "corrects_previous": flag], system: chatRules)
     }
 
     static func parse(_ data: Data) throws -> FoodEstimate {
-        struct Reply: Decodable {
-            struct Block: Decodable { var type: String; var text: String? }
-            var stop_reason: String?
-            var content: [Block]
-        }
+        var result: FoodEstimate = try decode(data)
+        result.items = result.items.filter(\.plausible)
+        return result
+    }
+
+    /// Also hands back Claude's message exactly as it came, to send along with the next one.
+    static func parseChat(_ data: Data) throws -> (answer: ChatAnswer, content: [[String: Any]]) {
+        var answer: ChatAnswer = try decode(data)
+        answer.items = answer.items.filter(\.plausible)
+        guard let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let content = raw["content"] as? [[String: Any]] else { throw FoodAIError.unreadable }
+        return (answer, content)
+    }
+
+    private struct Reply: Decodable {
+        struct Block: Decodable { var type: String; var text: String? }
+        var stop_reason: String?
+        var content: [Block]
+    }
+
+    private static func decode<T: Decodable>(_ data: Data) throws -> T {
         guard let reply = try? JSONDecoder().decode(Reply.self, from: data) else { throw FoodAIError.unreadable }
         if reply.stop_reason == "refusal" { throw FoodAIError.refused }
         guard reply.stop_reason == "end_turn", let text = reply.content.last(where: { $0.type == "text" })?.text,
-              var result = try? JSONDecoder().decode(FoodEstimate.self, from: Data(text.utf8)) else { throw FoodAIError.unreadable }
-        result.items = result.items.filter { $0.grams > 0 && $0.grams < 5000 && (0...6000).contains($0.kcal) && $0.protein_g >= 0 }
+              let result = try? JSONDecoder().decode(T.self, from: Data(text.utf8)) else { throw FoodAIError.unreadable }
         return result
     }
 }
+
+#if DEBUG
+/// Stands in for Claude in UI tests: a first meal, then a correction of it.
+enum FakeAI {
+    static func reply(to body: Data) throws -> Data {
+        let sent = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+        let again = (sent?["messages"] as? [Any] ?? []).count > 1
+        let salmon = again ? #"{"name":"Salmon","grams":200,"kcal":400,"protein_g":40,"carbs_g":0,"fat_g":26}"# : #"{"name":"Salmon","grams":125,"kcal":250,"protein_g":25,"carbs_g":0,"fat_g":16}"#
+        let text = """
+        {"title":"Salmon, rice and greens","corrects_previous":\(again),
+        "reply":"\(again ? "Changed it to a 200 g fillet." : "I assumed one plain 125 g fillet. Was there any sauce or butter?")",
+        "items":[\(salmon),{"name":"Cooked rice","grams":100,"kcal":130,"protein_g":3,"carbs_g":28,"fat_g":0},
+        {"name":"Spinach","grams":100,"kcal":25,"protein_g":3,"carbs_g":1,"fat_g":0},{"name":"Green beans","grams":100,"kcal":35,"protein_g":2,"carbs_g":5,"fat_g":0}]}
+        """
+        return try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": text]]])
+    }
+}
+#endif
 
 /// The AI key lives only in this phone's Keychain. It is never in the code or in a backup.
 enum Keychain {
