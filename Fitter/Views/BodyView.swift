@@ -15,6 +15,7 @@ struct BodyView: View {
     @State private var open: BodyShot?
     @State private var comparing = false
     @State private var measuring = false
+    @State private var checking = false
     @State private var history = false
     @State private var training = false
     @Query(sort: \TrainerReview.date, order: .reverse) private var reviews: [TrainerReview]
@@ -26,6 +27,7 @@ struct BodyView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     weightCard
+                    composition
                     photos
                     trainer
                     measures
@@ -40,6 +42,7 @@ struct BodyView: View {
             .sheet(item: $open) { ShotView(shot: $0) }
             .sheet(isPresented: $comparing) { CompareView(shots: shots.filter { $0.image != nil }.reversed()) }
             .sheet(isPresented: $measuring) { MeasureSheet(coach: coach) }
+            .sheet(isPresented: $checking) { CheckupView(coach: coach) }
             .sheet(isPresented: $training) { TrainerView(coach: coach) }
             .sheet(isPresented: $history) { WeightHistory() }
         }
@@ -80,6 +83,50 @@ struct BodyView: View {
             Picker("Range", selection: $range) { Text("Month").tag(30); Text("3 months").tag(90); Text("Year").tag(365) }.pickerStyle(.segmented)
         }
         .card()
+    }
+
+    // MARK: Body check
+
+    private var composition: some View {
+        let past = coach.bodyHistory
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Body check").font(.headline)
+                Spacer()
+                if coach.composition != nil { Text(coach.checkupIn == 0 ? "Due" : "Next in \(coach.checkupIn) days").font(.footnote).foregroundStyle(.secondary) }
+            }
+            if let c = coach.composition {
+                CompositionBar(point: c, change: past.count > 1 ? past.last!.fat - past.first!.fat : nil).explains(fatInsight(c))
+                if past.count > 1 {
+                    Chart(past, id: \.day) { p in
+                        LineMark(x: .value("Day", p.day), y: .value("Body fat", p.fat)).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                        PointMark(x: .value("Day", p.day), y: .value("Body fat", p.fat)).symbolSize(40)
+                    }
+                    .foregroundStyle(Color.food)
+                    .chartYScale(domain: (past.map(\.fat).min()! - 1)...(past.map(\.fat).max()! + 1))
+                    .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisGridLine(); AxisValueLabel(format: Decimal.FormatStyle.Percent.percent.scale(1)) } }
+                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
+                    .frame(height: 110).accessibilityLabel("Body fat at every check")
+                }
+                Divider()
+                CompositionRows(coach: coach)
+            } else {
+                Text("Your scale and a tape show how many of your kilos are fat.").font(.subheadline).foregroundStyle(.secondary)
+            }
+            Button { checking = true } label: { Text(coach.composition == nil ? "Measure everything" : "New body check").bold().frame(maxWidth: .infinity).padding(.vertical, 4) }
+                .modifier(Prominent(on: coach.checkupIn == 0)).buttonBorderShape(.capsule)
+        }
+        .card()
+    }
+
+    private func fatInsight(_ c: BodyPoint) -> Insight {
+        let male = coach.profile.sex == .male
+        var steps = [("Navy tape method", "\(c.fat.one) %")]
+        if let w = coach.waist { steps.append(("Cross-check from waist and height", "\(Engine.relativeFatMass(sex: coach.profile.sex, cm: coach.profile.heightCm, waist: w).one) %")) }
+        steps += [("Trend weight", "\(c.kg.one) kg"), ("Fat", "\(c.fatKg.one) kg"), ("Muscle, bone, organs, water", "\(c.leanKg.one) kg"), ("Lean look", male ? "10–15 %" : "18–24 %"), ("Healthy", male ? "up to 20 %" : "up to 30 %")]
+        return Insight(title: "Body fat", value: "\(c.fat.one) %",
+                       summary: "Worked out from your waist, neck\(male ? "" : ", hips") and height with the US Navy tape method. It works with the tape alone, and is about as good as a smart scale.",
+                       steps: steps, note: "It can be 3 to 4 points off. Measure the same way each time and watch the direction.")
     }
 
     // MARK: Photos
@@ -168,10 +215,6 @@ struct BodyView: View {
                 Button("Update") { measuring = true }.font(.subheadline.weight(.semibold))
             }
             row("Waist", coach.waist, "under \(coach.waistGoal.short)", coach.waist.map { $0 < coach.waistGoal }, insight: coach.waistInsight)
-            row("Body fat", coach.bodyFat, "10–20", coach.bodyFat.map { $0 <= (coach.profile.sex == .male ? 20 : 30) }, unit: "%", target: coach.profile.sex == .male ? "10–20" : "18–30", insight: Insight(
-                title: "Body fat", value: coach.bodyFat.map { "\($0.one) %" } ?? "–",
-                summary: "Estimated from your waist, neck and height with the US Navy tape method. Lean usually means 10 to 15% for men and 18 to 24% for women.",
-                note: "It can be 3 to 4 points off, so watch its direction. Smart scales are no more exact."))
             row("Chest", coach.latest[\.chest], "≈ \((style * 1.3).whole)", nil, insight: look("Chest", 1.3, "Chest about 1.3 × waist gives the classic V shape. Losing waist moves this as much as gaining chest."))
             row("Shoulders", coach.latest[\.shoulders], "≈ \((style * 1.6).whole)", nil, insight: look("Shoulders", 1.6, "Around the widest point, arms down. 1.6 × waist is close to the golden ratio that artists use."))
             row("Arm", coach.latest[\.arm], coach.latest[\.neck].map { "≈ \($0.whole)" } ?? "= neck", nil, insight: Insight(
@@ -179,6 +222,16 @@ struct BodyView: View {
                 steps: [("Your neck", coach.latest[\.neck].map { "\($0.short) cm" } ?? "–"), ("Your arm", coach.latest[\.arm].map { "\($0.short) cm" } ?? "–")]))
             row("Thigh", coach.latest[\.thigh], "hold", nil, insight: Insight(
                 title: "Thigh", value: "Keep it", summary: "There is no ideal number. If your waist shrinks while your thighs hold steady, you are losing fat and keeping muscle."))
+            row("Neck", coach.latest[\.neck], "fixed", nil, insight: Insight(
+                title: "Neck", value: "Barely changes", summary: "Needed for your body fat: the bigger the gap between waist and neck, the more fat you carry."))
+            row("Hips", coach.latest[\.hips], "shrinks", nil, insight: Insight(
+                title: "Hips", value: "Follows fat", summary: "Mostly bone, glutes and fat. It goes down slower than your waist, and that's fine."))
+            row("Forearm", coach.latest[\.forearm], "hold", nil, insight: Insight(
+                title: "Forearm", value: "Keep it", summary: "Little fat sits here, so it mostly shows muscle. Rows and dumbbells build it."))
+            row("Calf", coach.latest[\.calf], "hold", nil, insight: Insight(
+                title: "Calf", value: "Keep it", summary: "Incline walks train it. In older age, a strong calf goes with living longer."))
+            row("Wrist", coach.latest[\.wrist], "fixed", nil, insight: Insight(
+                title: "Wrist", value: "Doesn't change", summary: "It's nearly all bone. Measured once, it tells your frame size."))
         }
         .card()
     }
@@ -194,6 +247,7 @@ struct BodyView: View {
             Divider()
             HStack {
                 Text(name)
+                if let site = Site(rawValue: name.lowercased()), let c = coach.change(site), abs(c) >= 0.05 { Text(c.signed).font(.footnote).monospacedDigit().foregroundStyle(.secondary) }
                 if ok == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).font(.footnote) }
                 Spacer()
                 Text(value.map { "\($0.short) \(unit)" } ?? "–").font(.system(.body, design: .rounded, weight: .semibold)).monospacedDigit()
@@ -206,28 +260,27 @@ struct BodyView: View {
     }
 }
 
+private struct Prominent: ViewModifier {
+    var on: Bool
+    func body(content: Content) -> some View { if on { content.buttonStyle(.borderedProminent) } else { content.buttonStyle(.bordered) } }
+}
+
 struct MeasureSheet: View {
     var coach: Coach
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query private var all: [Measurement]
-    @State private var values: [String: Double] = [:]
-
-    private static let fields: [(String, ReferenceWritableKeyPath<Measurement, Double?>, String)] = [
-        ("Waist", \.waist, "Belly-button height, breathe out"), ("Neck", \.neck, "Just under the Adam's apple"),
-        ("Chest", \.chest, "Across the nipples"), ("Shoulders", \.shoulders, "Widest point, arms down"),
-        ("Arm", \.arm, "Flexed, thickest part"), ("Thigh", \.thigh, "Thickest part"), ("Hips", \.hips, "Widest part"),
-    ]
+    @State private var values: [Site: Double] = [:]
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    ForEach(Self.fields, id: \.0) { name, key, tip in
+                    ForEach(Site.allCases) { s in
                         HStack {
-                            VStack(alignment: .leading, spacing: 1) { Text(name); Text(tip).font(.caption).foregroundStyle(.secondary) }
+                            VStack(alignment: .leading, spacing: 1) { Text(s.name); Text(s.tip).font(.caption).foregroundStyle(.secondary) }
                             Spacer()
-                            TextField(coach.latest[key]?.short ?? "cm", value: Binding(get: { values[name] }, set: { values[name] = $0 }), format: .number)
+                            TextField(coach.latest[s.key]?.short ?? "cm", value: $values[s], format: .number)
                                 .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
                         }
                     }
@@ -236,7 +289,7 @@ struct MeasureSheet: View {
             .navigationTitle("Measure").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!values.values.contains { (15...250).contains($0) }) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(values.isEmpty || !values.allSatisfy { $0.key.range.contains($0.value) }) }
             }
         }
     }
@@ -247,7 +300,7 @@ struct MeasureSheet: View {
             context.insert(new)
             return new
         }()
-        for (name, key, _) in Self.fields { if let v = values[name], (15...250).contains(v) { m[keyPath: key] = v } }
+        for (site, v) in values { m[keyPath: site.key] = v }
         dismiss()
     }
 }

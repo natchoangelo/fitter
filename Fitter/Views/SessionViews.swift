@@ -56,6 +56,7 @@ struct StrengthSession: View {
             FigureView(exercise: exercise).frame(maxHeight: 290).id(exercise.id)
             VStack(spacing: 4) {
                 Text(exercise.name).font(.title.bold())
+                Text("Set \(min(done + 1, exercise.sets)) of \(exercise.sets), \(exercise.target)").font(.subheadline.weight(.semibold)).foregroundStyle(.tint).monospacedDigit()
                 Text(exercise.cues[min(done, exercise.cues.count - 1)]).foregroundStyle(.secondary)
             }
             HStack(spacing: 8) { ForEach(0..<exercise.sets, id: \.self) { i in Capsule().fill(i < done ? Color.brand : Color(.tertiarySystemFill)).frame(width: 34, height: 8) } }
@@ -208,6 +209,7 @@ struct StrengthSession: View {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 76)).foregroundStyle(.tint).symbolEffect(.bounce, value: finished).padding(.top, 20)
                     Text("Done").font(.largeTitle.bold())
                     Text("\(sets.count) sets").foregroundStyle(.secondary)
+                    Text("Saved in your workout log").font(.footnote).foregroundStyle(.secondary)
                     if !records.isEmpty { Label("New best: \(records.joined(separator: ", "))", systemImage: "trophy.fill").foregroundStyle(Color.food).multilineTextAlignment(.center) }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Next time").font(.headline)
@@ -244,6 +246,7 @@ struct WalkSession: View {
     @State private var since: Date? = .now
     @State private var quitting = false
     private let goal: Double
+    @State private var saved: WorkoutLog?
     @State private var started = Date.now
 
     init(coach: Coach) {
@@ -264,6 +267,23 @@ struct WalkSession: View {
     }
 
     var body: some View {
+        if let saved { summary(saved) } else { walking }
+    }
+
+    private func summary(_ w: WorkoutLog) -> some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 76)).foregroundStyle(.tint)
+            Text("Done").font(.largeTitle.bold())
+            Text("\(w.minutes) min, \(w.kcal.whole) kcal").foregroundStyle(.secondary).monospacedDigit()
+            Text("Saved in your workout log").font(.footnote).foregroundStyle(.secondary)
+            Spacer()
+            Button { dismiss() } label: { Text("Close").bold().frame(maxWidth: .infinity).padding(.vertical, 12) }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+        }
+        .padding(20)
+    }
+
+    private var walking: some View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 1)) { t in
                 let time = seconds + live(t.date)
@@ -305,8 +325,10 @@ struct WalkSession: View {
 
     private func finish() {
         bank()
-        context.insert(WorkoutLog(date: started, planID: Plan.walkID, seconds: seconds, kcal: kcal))
+        since = nil
+        let log = WorkoutLog(date: started, planID: Plan.walkID, seconds: seconds, kcal: kcal)
+        context.insert(log)
         try? context.save()
-        dismiss()
+        withAnimation { saved = log }
     }
 }

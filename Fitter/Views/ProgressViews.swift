@@ -83,18 +83,11 @@ struct ExerciseHistory: View {
                 HStack {
                     Text(s.date.formatted(.dateTime.day().month(.abbreviated))).foregroundStyle(.secondary)
                     Spacer()
-                    Text(line(s)).monospacedDigit().multilineTextAlignment(.trailing)
+                    Text(s.line(hold: exercise.hold)).monospacedDigit().multilineTextAlignment(.trailing)
                 }
                 .font(.subheadline).accessibilityElement(children: .combine)
             }
             if sessions.count > 5, !all { Button("Show all \(sessions.count)") { withAnimation { all = true } }.font(.subheadline.weight(.semibold)) }
         }
-    }
-
-    /// "8 kg × 10, 9, 9", with a new part whenever the weight changed.
-    private func line(_ s: Session) -> String {
-        var parts: [(kg: Double, reps: [Int])] = []
-        for set in s.sets { if parts.last?.kg == set.kg { parts[parts.count - 1].reps.append(set.reps) } else { parts.append((set.kg, [set.reps])) } }
-        return parts.map { p in (p.kg > 0 ? "\(p.kg.short) kg × " : "") + p.reps.map(String.init).joined(separator: ", ") + (p.kg > 0 ? "" : exercise.hold ? " sec" : " reps") }.joined(separator: "\n")
     }
 }

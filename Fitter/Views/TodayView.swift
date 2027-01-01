@@ -19,6 +19,7 @@ struct TodayView: View {
                 VStack(spacing: 14) {
                     if let line = Motivation.line(coach, tone: tone, skip: skip) { shout(line) }
                     fuel
+                    EnergyCard(coach: coach)
                     weight
                     ForecastCard(coach: coach)
                     training
@@ -36,6 +37,8 @@ struct TodayView: View {
                 .padding(.horizontal, 16).padding(.bottom, 24)
             }
             .background(Color(.systemGroupedBackground))
+            .refreshable { await health.refresh(context) }
+            .onChange(of: coach.today) { Task { await health.refresh(context) } }
             .navigationTitle("Today")
             .toolbar { Button("Settings", systemImage: "gearshape") { settings = true } }
             .sheet(isPresented: $weighing) { WeighInSheet(start: coach.weights.last?.value ?? coach.kg) }
@@ -159,7 +162,8 @@ struct TodayView: View {
                     Text(c.name).font(.footnote).foregroundStyle(.secondary)
                 }
                 .card().accessibilityElement(children: .combine)
-                .explains(Insight(title: c.name, value: "\(c.done) of \(c.goal)", summary: c.why, steps: [("Weigh-in streak", "\(coach.weighStreak) days"), ("Food log streak", "\(coach.foodStreak) days")]))
+                .explains(Insight(title: c.name, value: "\(c.done) of \(c.goal)", summary: c.why, steps: [("Weigh-in streak", "\(coach.weighStreak) days"), ("Food log streak", "\(coach.foodStreak) days")],
+                                 note: coach.firstWeek ? "You started on \(coach.startDay.formatted(.dateTime.weekday(.wide))), so this week's goal fits the days you have. From Monday it's \(c.full)." : nil))
             }
         }
     }
@@ -182,10 +186,6 @@ struct TodayView: View {
                     summary: "How much oxygen your body can use, in ml per kg per minute. It is one of the strongest predictors of a long life.",
                     steps: [("Losing weight", "raises it"), ("Incline walking", "raises it")],
                     note: "Your Watch estimates this during brisk outdoor walks and runs. Treadmill sessions don't update it. Compare yourself with your own past: the trend matters more than one reading."))
-            }
-            if health.available && !health.asked {
-                Button { Task { await health.connect(context) } } label: { Label("Connect Apple Health", systemImage: "heart.text.square").frame(maxWidth: .infinity).padding(.vertical, 6) }
-                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
             }
         }
     }

@@ -95,8 +95,8 @@ enum Trainer {
             "\(p.sex.label), \(Engine.age(born: p.born, on: c.now)) years, \(p.heightCm.short) cm",
             "Trend weight \(c.kg.one) kg, change since the start \((-c.lost).signed) kg",
         ]
-        for (name, key) in [("Waist", \Measurement.waist), ("Neck", \.neck), ("Chest", \.chest), ("Shoulders", \.shoulders), ("Flexed arm", \.arm), ("Thigh", \.thigh), ("Hips", \.hips)] as [(String, KeyPath<Measurement, Double?>)] {
-            if let v = c.latest[key] { lines.append("\(name) \(v.short) cm" + (key == \Measurement.waist ? ", goal under \(c.waistGoal.short) cm" : "")) }
+        for s in Site.allCases {
+            if let v = c.latest[s.key] { lines.append("\(s == .arm ? "Flexed arm" : s.name) \(v.short) cm" + (s == .waist ? ", goal under \(c.waistGoal.short) cm" : "")) }
         }
         if let f = c.bodyFat { lines.append("Body fat from the tape measure, US Navy method: \(f.one)%") }
         let month = c.workouts.filter { $0.date > c.now.addingTimeInterval(-28 * 86400) }

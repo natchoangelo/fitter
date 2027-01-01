@@ -47,14 +47,47 @@ final class FlowTests: XCTestCase {
         let deny = app.buttons["Don’t Allow"].firstMatch, deny2 = app.buttons["Don't Allow"].firstMatch
         if deny.waitForExistence(timeout: 8) { deny.tap() } else if deny2.exists { deny2.tap() }
         if app.buttons["OK"].waitForExistence(timeout: 4) { app.buttons["OK"].tap() }
-        XCTAssertTrue(app.buttons["Weigh in"].waitForExistence(timeout: 8) || app.buttons["Change today's weight"].exists)
+        // Then the first body check, scale and tape.
+        XCTAssertTrue(app.staticTexts["Body check"].waitForExistence(timeout: 8))
+        sleep(1); shot("check-intro")
+        tap(app.buttons["Start"])
+        XCTAssertTrue(app.staticTexts["1 of 11"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.textFields["Weight"].value as? String, "95", "Already known from the setup")
+        tap(app.buttons["Next"])
+        for (name, cm) in [("Neck", "40"), ("Shoulders", "120"), ("Chest", "106"), ("Waist", "98"), ("Hips", "104"), ("Arm", "34"), ("Forearm", "28"), ("Wrist", "17.5"), ("Thigh", "60"), ("Calf", "38")] {
+            XCTAssertTrue(app.textFields[name].waitForExistence(timeout: 4), name)
+            if name == "Waist" {
+                app.typeText("9")
+                XCTAssertFalse(app.buttons["Next"].isEnabled, "9 cm is a typing mistake")
+                app.typeText(XCUIKeyboardKey.delete.rawValue)
+            }
+            app.typeText(cm)
+            usleep(400_000); shot("check-\(name)")
+            tap(app.buttons["Next"])
+        }
+        XCTAssertTrue(text(containing: "body fat").waitForExistence(timeout: 4))
+        sleep(1); shot("check-result")
+        tap(app.buttons["Done"])
+        XCTAssertTrue(app.buttons["Change today's weight"].waitForExistence(timeout: 8))
         sleep(1)
         shot("today-empty")
+        app.swipeUp(); app.swipeUp(); sleep(1); shot("first-week")
         for tab in ["Food", "Body", "Train"] { app.tabBars.buttons[tab].tap(); sleep(1); shot("empty-\(tab)") }
         app.terminate()
         launch(store)
         XCTAssertTrue(text(containing: "95").waitForExistence(timeout: 6))
         XCTAssertFalse(app.staticTexts["About you"].exists)
+        XCTAssertFalse(app.staticTexts["Body check"].waitForExistence(timeout: 2), "Only offered once")
+        // Access was refused, and Settings says so instead of offering a button that does nothing.
+        tap(app.buttons["Settings"])
+        app.swipeUp()
+        XCTAssertFalse(app.buttons["Connect Apple Health"].exists)
+        tap(button("Apple Health"))
+        XCTAssertTrue(app.alerts.buttons["Open Health"].waitForExistence(timeout: 4))
+        XCTAssertTrue(text(containing: "Nothing is coming in").exists)
+        sleep(1); shot("health-empty")
+        tap(app.alerts.buttons["OK"])
+        tap(app.buttons["Done"])
         // Close the app in the middle of a workout: the set is still there.
         app.tabBars.buttons["Train"].tap()
         tap(button("Monday"))
@@ -172,6 +205,7 @@ final class FlowTests: XCTestCase {
         tap(button("Monday"))
         tap(button("Goblet squat"))
         XCTAssertTrue(text(containing: "Next time").waitForExistence(timeout: 4))
+        XCTAssertTrue(text(containing: "8–12").exists && text(containing: "sec rest").exists, "Sets, reps and rest")
         sleep(1); shot("exercise")
         app.swipeUp()
         XCTAssertTrue(text(containing: "Your record").waitForExistence(timeout: 3))
@@ -196,6 +230,54 @@ final class FlowTests: XCTestCase {
         shot("summary")
         tap(app.buttons["Close"])
         XCTAssertTrue(app.staticTexts["Train"].firstMatch.waitForExistence(timeout: 4))
+        // It's in the log, with every set.
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Workout log"].waitForExistence(timeout: 4))
+        sleep(1); shot("log")
+        tap(button("Strength A"))
+        XCTAssertTrue(text(containing: "12, sets").waitForExistence(timeout: 4))
+        XCTAssertTrue(text(containing: "Goblet squat").exists)
+        sleep(1); shot("log-detail")
+        tap(app.buttons["Done"])
+        tap(button("All "))
+        sleep(1); shot("log-all")
+    }
+
+    func testSwapAndWalkLog() {
+        launch(["-demo", "-tab", "3"])
+        let strength = app.buttons["Strength"], walk = app.buttons["Walk"]
+        XCTAssertTrue(strength.waitForExistence(timeout: 6))
+        strength.tap()
+        XCTAssertTrue(text(containing: "each side").waitForExistence(timeout: 4) || text(containing: "3 × ").exists, "Exercises are listed")
+        sleep(1); shot("swap-strength")
+        walk.tap()
+        XCTAssertTrue(app.staticTexts["Incline walk"].firstMatch.waitForExistence(timeout: 4))
+        sleep(1); shot("swap-walk")
+        // Today follows along.
+        app.tabBars.buttons["Today"].tap()
+        XCTAssertTrue(text(containing: "Incline walk").waitForExistence(timeout: 4))
+        app.tabBars.buttons["Train"].tap()
+        tap(app.buttons["Start"])
+        sleep(61)
+        tap(app.buttons["Finish"])
+        XCTAssertTrue(app.staticTexts["Saved in your workout log"].waitForExistence(timeout: 4))
+        shot("walk-done")
+        tap(app.buttons["Close"])
+        XCTAssertFalse(strength.waitForExistence(timeout: 2), "A finished day can't be swapped")
+        app.swipeUp()
+        XCTAssertTrue(text(containing: "1 min").waitForExistence(timeout: 4))
+    }
+
+    func testBurnedAndEaten() {
+        launch(["-demo"])
+        let card = button("Burned vs eaten")
+        XCTAssertTrue(card.waitForExistence(timeout: 6))
+        XCTAssertTrue(card.label.contains("7,420 steps"))
+        XCTAssertTrue(card.label.contains("412 / "))
+        sleep(1); shot("energy")
+        card.tap()
+        XCTAssertTrue(text(containing: "Moving, from Apple Health").waitForExistence(timeout: 4))
+        sleep(1); shot("energy-why")
     }
 
     func testWalkSession() {
@@ -225,7 +307,8 @@ final class FlowTests: XCTestCase {
         tap(app.buttons["Save"])
         XCTAssertTrue(text(containing: "88 cm").waitForExistence(timeout: 4))
         sleep(1); shot("body-2")
-        tap(button("Waist"))
+        XCTAssertTrue(text(containing: "Weight at 15% fat").exists)
+        tap(button("Waist, "))
         XCTAssertTrue(app.staticTexts["Waist goal"].waitForExistence(timeout: 4))
         shot("waist")
     }

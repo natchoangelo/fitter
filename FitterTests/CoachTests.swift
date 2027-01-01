@@ -36,6 +36,40 @@ import Testing
         let high = (Engine.restingBurn(kg: 95, cm: 180, age: 41, sex: .male) * Activity.light.rawValue - 2200) * 30
         #expect((low...high).contains(c.banked))
     }
+
+    // MARK: First week
+
+    /// Someone who set up the app at 9 pm, `now` being that same evening unless told otherwise.
+    private func starter(_ day: Int, now: Int? = nil, weighIns: [Int] = []) -> Coach {
+        func at(_ d: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: 5, day: d, hour: 21))! }
+        let p = Profile(born: cal.date(from: DateComponents(year: 1985, month: 1, day: 1))!, sex: .male, heightCm: 180, startKg: 95, activity: .light, pace: .steady)
+        p.created = at(day)
+        return Coach(profile: p, weighIns: weighIns.map { WeighIn(date: at($0), kg: 95) }, foods: [], workouts: [], measurements: [], now: at(now ?? day))
+    }
+    private func goals(_ c: Coach) -> [String: Int] { Dictionary(uniqueKeysWithValues: c.challenges.map { ($0.name, $0.goal) }) }
+
+    // 11 May 2026 is a Monday.
+    @Test func firstWeekGoalsFitTheDaysLeft() {
+        let full = ["Train": 6, "Protein": 5, "Weigh in": 6, "Log food": 6]
+        #expect(goals(starter(11)) == full, "Started on Monday: a normal week")
+        #expect(goals(starter(13)) == ["Train": 4, "Protein": 4, "Weigh in": 4, "Log food": 4])
+        #expect(goals(starter(15)) == ["Train": 2, "Protein": 2, "Weigh in": 3, "Log food": 3])
+        #expect(goals(starter(17)) == ["Protein": 1, "Weigh in": 1, "Log food": 1], "Sunday is a rest day")
+        #expect(goals(starter(15, now: 17)) == goals(starter(15)), "The goal stays put all week")
+        #expect(goals(starter(15, now: 18)) == full, "Full goals from Monday")
+        #expect(goals(coach()) == full)
+    }
+
+    @Test func firstWeekIsAlwaysPossibleAndCountsFromTheStart() {
+        for d in 11...17 {
+            let c = starter(d)
+            #expect(c.challenges.allSatisfy { $0.goal <= c.budgetDays })
+            #expect(c.weekBudget == c.target * Double(18 - d))
+        }
+        // Apple Health can bring in weigh-ins from before you started.
+        let c = starter(15, weighIns: [12, 13, 14, 15])
+        #expect(c.challenges.first { $0.name == "Weigh in" }?.done == 1)
+    }
 }
 
 struct FoodAITests {

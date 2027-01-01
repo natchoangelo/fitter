@@ -12,6 +12,12 @@ import SwiftData
     var startKg: Double = 80
     var activityRaw: Double = Activity.light.rawValue
     var paceRaw: Double = Pace.steady.rawValue
+    /// Monday of the week that `weekPlan` belongs to.
+    var weekStart: Date?
+    /// Seven plan ids after a swap, empty for rest.
+    var weekPlan: [String] = []
+    /// The first body check has been shown.
+    var checkupOffered: Bool = false
 
     init(born: Date, sex: Sex, heightCm: Double, startKg: Double, activity: Activity, pace: Pace) {
         self.born = born
@@ -78,6 +84,9 @@ import SwiftData
     var arm: Double?
     var thigh: Double?
     var hips: Double?
+    var forearm: Double?
+    var wrist: Double?
+    var calf: Double?
     init(date: Date = .now) { self.date = date }
 }
 

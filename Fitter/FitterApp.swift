@@ -37,6 +37,7 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
     @State private var tab = RootView.firstTab
+    @State private var checkup = false
 
     var body: some View {
         ZStack {
@@ -48,6 +49,8 @@ struct RootView: View {
                         Tab("Body", systemImage: "figure", value: 2) { BodyView(coach: coach) }
                         Tab("Train", systemImage: "dumbbell", value: 3) { TrainView(coach: coach) }
                     }
+                    .onChange(of: !profile.checkupOffered && !health.asking, initial: true) { _, ready in if ready { checkup = true } }
+                    .sheet(isPresented: $checkup) { CheckupView(coach: coach) }
                 }
             } else {
                 OnboardingView()
@@ -108,6 +111,7 @@ enum Demo {
         func ago(_ d: Int, _ h: Int = 8) -> Date { cal.date(bySettingHour: h, minute: 0, second: 0, of: cal.date(byAdding: .day, value: -d, to: .now)!)! }
         let p = Profile(born: cal.date(from: DateComponents(year: 1990, month: 1, day: 1))!, sex: .male, heightCm: 180, startKg: 95, activity: .light, pace: .steady)
         p.created = ago(24)
+        p.checkupOffered = true
         c.insert(p)
         let noise = [0.0, 0.5, -0.3, 0.7, -0.6, 0.2, -0.1]
         for d in 1...24 {
@@ -126,7 +130,7 @@ enum Demo {
         }
         for (d, w) in [(22, 101.0), (12, 99.5), (2, 98.0)] {
             let m = Measurement(date: ago(d))
-            m.waist = w; m.neck = 40; m.chest = 106; m.shoulders = 120; m.arm = 33; m.thigh = 60
+            m.waist = w; m.neck = 40; m.chest = 106; m.shoulders = 120; m.arm = 33; m.thigh = 60; m.hips = 105 - (101 - w) / 2; m.forearm = 28; m.wrist = 17.5; m.calf = 38
             c.insert(m)
         }
         c.insert(FoodEntry(date: cal.startOfDay(for: .now).addingTimeInterval(60), name: "Skyr, berries and oats", kcal: 385, protein: 33, carbs: 51, fat: 4))

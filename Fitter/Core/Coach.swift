@@ -18,12 +18,13 @@ struct Coach {
     let kcalByDay: [Date: Double]
     let proteinByDay: [Date: Double]
     let workouts: [WorkoutLog]
+    /// Oldest first.
+    let measurements: [Measurement]
     let waist: Double?
     let latest: [KeyPath<Measurement, Double?>: Double]
     /// What the trainer added to the plan.
     let focus: [Focus]
 
-    static let parts: [KeyPath<Measurement, Double?>] = [\.waist, \.neck, \.chest, \.shoulders, \.arm, \.thigh, \.hips]
     private let cal = Calendar.current
 
     init(profile: Profile, weighIns: [WeighIn], foods: [FoodEntry], workouts: [WorkoutLog], measurements: [Measurement], reviews: [TrainerReview] = [], now: Date = .now) {
@@ -59,8 +60,9 @@ struct Coach {
         banked = saved
         protein = Engine.proteinTarget(kg: kg, cm: profile.heightCm)
         let byDate = measurements.sorted { $0.date < $1.date }
+        self.measurements = byDate
         var latest: [KeyPath<Measurement, Double?>: Double] = [:]
-        for m in byDate { for p in Self.parts { if let v = m[keyPath: p] { latest[p] = v } } }
+        for m in byDate { for s in Site.allCases { if let v = m[keyPath: s.key] { latest[s.key] = v } } }
         self.latest = latest
         waist = latest[\.waist]
     }
@@ -78,11 +80,16 @@ struct Coach {
         let monday = cal.date(byAdding: .day, value: -((cal.component(.weekday, from: today) + 5) % 7), to: today)!
         return (0..<7).map { cal.date(byAdding: .day, value: $0, to: monday)! }
     }
-    /// Days before you started don't count towards the budget.
-    var budgetDays: Int {
-        let start = cal.startOfDay(for: min(profile.created, kcalByDay.keys.min() ?? profile.created))
-        return weekDays.filter { $0 >= start }.count
-    }
+    /// The day you started: when you set up the app, or your first logged food if that's earlier.
+    var startDay: Date { cal.startOfDay(for: min(profile.created, kcalByDay.keys.min() ?? profile.created)) }
+    /// Days before you started don't count towards the budget or the weekly goals.
+    var budgetDays: Int { weekDays.filter { $0 >= startDay }.count }
+    /// You started after Monday, so this week is shorter.
+    var firstWeek: Bool { (1..<7).contains(budgetDays) }
+    /// A full week's goal, scaled to the days you have in your first week.
+    func weekGoal(_ full: Int) -> Int { firstWeek ? max(1, Int((Double(full * budgetDays) / 7).rounded())) : full }
+    /// Training days in the normal week from the day you started. 0 if you start on a Sunday.
+    var trainGoal: Int { (firstWeek ? Plan.week.suffix(budgetDays) : Plan.week[...]).filter { $0 != nil }.count }
     var weekBudget: Double { target * Double(budgetDays) }
     var weekEaten: Double { weekDays.reduce(0) { $0 + (kcalByDay[$1] ?? 0) } }
 
@@ -116,7 +123,7 @@ struct Coach {
     var weekWorkouts: [WorkoutLog] { workouts.filter { $0.date >= weekDays[0] } }
     var walksDone: Int { workouts.filter { $0.planID == Plan.walkID }.count }
     var walkLevel: WalkLevel { Plan.levels[Plan.level(walksDone: walksDone)] }
-    var plannedToday: String? { Plan.planned(on: now) }
+    var plannedToday: String? { weekDays.firstIndex(of: today).flatMap { weekPlan[$0] } }
     func done(_ day: Date) -> [WorkoutLog] { workouts.filter { cal.isDate($0.date, inSameDayAs: day) } }
 
     /// Every recorded workout with this exercise, newest first.
@@ -143,21 +150,25 @@ struct Coach {
         var done: Int
         var goal: Int
         var why: String
+        /// The goal of a normal week.
+        var full: Int
         var complete: Bool { done >= goal }
     }
 
     var challenges: [Challenge] {
-        let past = weekDays.filter { $0 <= today }
-        return [
-            Challenge(name: "Train", symbol: "figure.strengthtraining.traditional", done: weekWorkouts.count, goal: 6,
-                      why: "3 strength sessions and 3 walks. Strength tells your body to keep muscle while fat goes."),
-            Challenge(name: "Protein", symbol: "bolt.fill", done: past.filter { (proteinByDay[$0] ?? 0) >= protein * 0.9 }.count, goal: 5,
-                      why: "Reach 90% of your protein target on 5 days. Protein keeps you full and protects muscle."),
-            Challenge(name: "Weigh in", symbol: "scalemass.fill", done: past.filter { d in weights.contains { $0.day == d } }.count, goal: 6,
-                      why: "Six points a week make the trend line trustworthy. Single days don't matter."),
-            Challenge(name: "Log food", symbol: "camera.fill", done: past.filter { (kcalByDay[$0] ?? 0) >= resting * 0.6 }.count, goal: 6,
-                      why: "Six full days let the app measure your real burn instead of guessing it."),
+        let past = weekDays.filter { $0 <= today && (!firstWeek || $0 >= startDay) }
+        let protein5 = weekGoal(5), six = weekGoal(6)
+        let all = [
+            Challenge(name: "Train", symbol: "figure.strengthtraining.traditional", done: weekWorkouts.count, goal: trainGoal,
+                      why: "A full week is 3 strength sessions and 3 walks. Strength tells your body to keep muscle while fat goes.", full: 6),
+            Challenge(name: "Protein", symbol: "bolt.fill", done: past.filter { (proteinByDay[$0] ?? 0) >= protein * 0.9 }.count, goal: protein5,
+                      why: "Reach 90% of your protein target on \(protein5) \(protein5 == 1 ? "day" : "days"). Protein keeps you full and protects muscle.", full: 5),
+            Challenge(name: "Weigh in", symbol: "scalemass.fill", done: past.filter { d in weights.contains { $0.day == d } }.count, goal: six,
+                      why: "Six points a week make the trend line trustworthy. Single days don't matter.", full: 6),
+            Challenge(name: "Log food", symbol: "camera.fill", done: past.filter { (kcalByDay[$0] ?? 0) >= resting * 0.6 }.count, goal: six,
+                      why: "Six full days a week let the app measure your real burn instead of guessing it.", full: 6),
         ]
+        return all.filter { $0.goal > 0 } // starting on a rest day
     }
 
     struct Badge: Identifiable {

@@ -10,14 +10,20 @@ struct TrainView: View {
     /// Day of the week you tapped, 0 is Monday.
     @State private var chosen: Int?
 
-    private var selected: String? { chosen.map { Plan.week[$0] } ?? coach.plannedToday }
+    /// The day that took the other half of the last swap.
+    @State private var traded: Int?
+
+    private var index: Int { chosen ?? coach.weekDays.firstIndex(of: coach.today) ?? 0 }
+    private var selected: String? { coach.weekPlan[index] }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
                     week
+                    swap
                     session
+                    WorkoutLogCard(coach: coach)
                     shopping
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
@@ -36,9 +42,9 @@ struct TrainView: View {
     private var week: some View {
         HStack(spacing: 0) {
             ForEach(Array(coach.weekDays.enumerated()), id: \.offset) { i, d in
-                let plan = Plan.week[i], done = !coach.done(d).isEmpty, today = d == coach.today
+                let plan = coach.weekPlan[i], done = !coach.done(d).isEmpty, today = d == coach.today
                 let picked = chosen.map { $0 == i } ?? today
-                Button { withAnimation { chosen = i } } label: {
+                Button { withAnimation { chosen = i; traded = nil } } label: {
                     VStack(spacing: 8) {
                         Text(d.formatted(.dateTime.weekday(.narrow))).font(.caption).foregroundStyle(today ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).bold(today)
                         ZStack {
@@ -60,12 +66,35 @@ struct TrainView: View {
         .card()
     }
 
+    /// Gym, walk or rest. Only for days that aren't over.
+    @ViewBuilder private var swap: some View {
+        if coach.open(index) {
+            VStack(spacing: 8) {
+                Picker("Training type", selection: Binding(get: { DayKind(selected) }, set: change)) { ForEach(DayKind.allCases) { Text($0.name).tag($0) } }
+                    .pickerStyle(.segmented)
+                if let traded {
+                    Text("\(coach.weekDays[traded].formatted(.dateTime.weekday(.wide))) is now \(coach.weekPlan[traded].map { $0 == Plan.walkID ? "your walk" : Plan.name($0) } ?? "your rest day").").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .contain).accessibilityIdentifier("swap")
+        }
+    }
+
+    private func change(_ kind: DayKind) {
+        let new = coach.swapped(index, to: kind)
+        withAnimation {
+            coach.profile.weekStart = coach.weekDays[0]
+            coach.profile.weekPlan = new.plan.map { $0 ?? "" }
+            traded = new.with
+        }
+    }
+
     @ViewBuilder private var session: some View {
         if selected == Plan.walkID { walkCard } else if let day = Plan.strength.first(where: { $0.id == selected }) { strengthCard(day) } else {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: "bed.double.fill").font(.title).foregroundStyle(.tint)
                 Text("Rest day").font(.title2.bold())
-                Text("An easy stroll is fine. Tap any day above to train anyway.").foregroundStyle(.secondary)
+                Text("An easy stroll is fine. Want to train anyway? Switch it above.").foregroundStyle(.secondary)
             }
             .card()
         }
@@ -164,6 +193,12 @@ struct ExerciseSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(exercise.name).font(.title.bold())
                     Label(exercise.works, systemImage: "circle.fill").font(.subheadline).foregroundStyle(.tint)
+                }
+                HStack(spacing: 10) {
+                    StatBox(value: "\(exercise.sets)", unit: "sets")
+                    StatBox(value: "\(exercise.reps.lowerBound)–\(exercise.reps.upperBound)", unit: exercise.hold ? "seconds" : exercise.eachSide ? "reps each side" : "reps")
+                    if exercise.startKg != nil { StatBox(value: coach.target(exercise).kg.short, unit: "kg") }
+                    StatBox(value: "75", unit: "sec rest")
                 }
                 TargetLine(target: coach.target(exercise), exercise: exercise, lead: "Next time")
                 VStack(alignment: .leading, spacing: 12) {

@@ -53,10 +53,11 @@ struct OnboardingView: View {
 
     private func start() {
         guard let cm, let kg else { return }
+        health.asking = true // the body check waits for Apple's sheet
         context.insert(Profile(born: born, sex: sex, heightCm: cm, startKg: kg, activity: activity, pace: .steady))
         context.insert(WeighIn(date: .now, kg: kg))
         try? context.save()
-        Task { await health.connect(context) }
+        Task { await health.connect(context); health.asking = false }
     }
 }
 
@@ -67,6 +68,8 @@ struct SettingsView: View {
     @Environment(Health.self) private var health
     @State private var hasKey = FoodAI.hasKey
     @State private var keySheet = false
+    @State private var healthHelp = false
+    @Environment(\.openURL) private var openURL
     @AppStorage("tone") private var tone = Tone.brutal
 
     var body: some View {
@@ -88,7 +91,11 @@ struct SettingsView: View {
                 }
                 Section {
                     Button { keySheet = true } label: { LabeledContent("AI key", value: hasKey ? "Added" : "None") }.foregroundStyle(Color.primary)
-                    Button("Connect Apple Health") { Task { await health.connect(context) } }.disabled(!health.available)
+                    if health.link == .ask {
+                        Button("Connect Apple Health") { Task { await health.connect(context) } }
+                    } else {
+                        Button { healthHelp = true } label: { LabeledContent("Apple Health", value: health.link.rawValue) }.foregroundStyle(Color.primary)
+                    }
                 } footer: {
                     Text("Food photos and what you write in the food chat are sent to Anthropic for the estimate. Body photos, weight and measurements are sent only when you ask the trainer for a review. Your food, weight and training history is sent only when you ask for a forecast.")
                 }
@@ -98,7 +105,27 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
+            .task { hasKey = FoodAI.hasKey; await health.refresh(context) }
+            .alert("Apple Health: \(health.link.rawValue.lowercased())", isPresented: $healthHelp) {
+                if health.link == .connected || health.link == .empty { Button("Open Health") { openURL(URL(string: "x-apple-health://")!) } }
+                Button("OK", role: .cancel) {}
+            } message: { Text(healthText) }
             .sheet(isPresented: $keySheet, onDismiss: { hasKey = FoodAI.hasKey }) { AIKeyView() }
+        }
+    }
+}
+
+private extension SettingsView {
+    var healthText: String {
+        let change = "To change what Fitter can read, open Health, tap your picture, then Apps, then Fitter."
+        switch health.link {
+        case .connected:
+            let got = [("steps", health.steps != nil), ("calories burned", health.active != nil), ("weight", health.hasWeight), ("resting heart rate", health.restingHR != nil), ("cardio fitness", health.vo2max != nil)]
+            let none = got.filter { !$0.1 }.map(\.0)
+            return "Receiving \(got.filter(\.1).map(\.0).formatted())." + (none.isEmpty ? "" : " Nothing yet for \(none.formatted()).") + "\n\n" + change
+        case .empty: return "Nothing is coming in. Access may be off. " + change
+        case .sample: return "This is the demo with made-up numbers."
+        default: return "This device has no Apple Health."
         }
     }
 }

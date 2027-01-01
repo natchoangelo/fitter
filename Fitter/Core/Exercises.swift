@@ -260,10 +260,6 @@ enum Plan {
     /// Monday first.
     static let week: [String?] = ["A", walkID, "B", walkID, "C", walkID, nil]
 
-    static func planned(on date: Date, calendar: Calendar = .current) -> String? {
-        week[(calendar.component(.weekday, from: date) + 5) % 7]
-    }
-
     static func name(_ id: String) -> String {
         id == walkID ? "Incline walk" : strength.first { $0.id == id }?.name ?? "Workout"
     }

@@ -148,7 +148,8 @@ extension Coach {
     var weekInsight: Insight {
         Insight(title: "This week", value: "\((weekBudget - weekEaten).whole) kcal left",
                 summary: "Your body counts weeks, not meals. A big dinner fits if the week still adds up.",
-                steps: [("Daily target", "\(target.whole) kcal"), ("Days counted", "× \(budgetDays)"), ("Week budget", "\(weekBudget.whole) kcal"), ("Eaten", "− \(weekEaten.whole) kcal")])
+                steps: [("Daily target", "\(target.whole) kcal"), ("Days counted", "× \(budgetDays)"), ("Week budget", "\(weekBudget.whole) kcal"), ("Eaten", "− \(weekEaten.whole) kcal")],
+                note: firstWeek ? "You started on \(startDay.formatted(.dateTime.weekday(.wide))), so only the days since then count this week." : nil)
     }
 
     var proteinInsight: Insight {
