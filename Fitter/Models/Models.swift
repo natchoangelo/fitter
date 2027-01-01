@@ -1,0 +1,116 @@
+import Foundation
+import SwiftData
+
+// Every property has a default and nothing is marked unique,
+// so these models can be switched to iCloud sync without a migration.
+
+@Model final class Profile {
+    var created: Date = Date()
+    var born: Date = Date()
+    var sexRaw: String = Sex.male.rawValue
+    var heightCm: Double = 175
+    var startKg: Double = 80
+    var activityRaw: Double = Activity.light.rawValue
+    var paceRaw: Double = Pace.steady.rawValue
+
+    init(born: Date, sex: Sex, heightCm: Double, startKg: Double, activity: Activity, pace: Pace) {
+        self.born = born
+        sexRaw = sex.rawValue
+        self.heightCm = heightCm
+        self.startKg = startKg
+        activityRaw = activity.rawValue
+        paceRaw = pace.rawValue
+    }
+
+    var sex: Sex { Sex(rawValue: sexRaw) ?? .male }
+    var activity: Activity { Activity(rawValue: activityRaw) ?? .light }
+    var pace: Pace { Pace(rawValue: paceRaw) ?? .steady }
+}
+
+@Model final class WeighIn {
+    var date: Date = Date()
+    var kg: Double = 0
+    var fromHealth: Bool = false
+    init(date: Date, kg: Double, fromHealth: Bool = false) {
+        self.date = date
+        self.kg = kg
+        self.fromHealth = fromHealth
+    }
+}
+
+@Model final class FoodEntry {
+    var date: Date = Date()
+    var name: String = ""
+    var kcal: Double = 0
+    var protein: Double = 0
+    var carbs: Double = 0
+    var fat: Double = 0
+    @Attribute(.externalStorage) var photo: Data?
+    init(date: Date = .now, name: String, kcal: Double, protein: Double, carbs: Double = 0, fat: Double = 0, photo: Data? = nil) {
+        self.date = date
+        self.name = name
+        self.kcal = kcal
+        self.protein = protein
+        self.carbs = carbs
+        self.fat = fat
+        self.photo = photo
+    }
+}
+
+@Model final class BodyShot {
+    var date: Date = Date()
+    /// For a video this is its first frame.
+    @Attribute(.externalStorage) var image: Data?
+    @Attribute(.externalStorage) var video: Data?
+    init(date: Date = .now, image: Data?, video: Data? = nil) {
+        self.date = date
+        self.image = image
+        self.video = video
+    }
+}
+
+@Model final class Measurement {
+    var date: Date = Date()
+    var waist: Double?
+    var neck: Double?
+    var chest: Double?
+    var shoulders: Double?
+    var arm: Double?
+    var thigh: Double?
+    var hips: Double?
+    init(date: Date = .now) { self.date = date }
+}
+
+@Model final class WorkoutLog {
+    var date: Date = Date()
+    var planID: String = ""
+    var seconds: Double = 0
+    var kcal: Double = 0
+    var sets: [SetLog] = []
+    init(date: Date = .now, planID: String, seconds: Double, kcal: Double = 0, sets: [SetLog] = []) {
+        self.date = date
+        self.planID = planID
+        self.seconds = seconds
+        self.kcal = kcal
+        self.sets = sets
+    }
+}
+
+enum Store {
+    static let schema = Schema([Profile.self, WeighIn.self, FoodEntry.self, BodyShot.self, Measurement.self, WorkoutLog.self])
+
+    /// Change to `.automatic` once the iCloud capability is added (see README).
+    static let cloud: ModelConfiguration.CloudKitDatabase = .none
+
+    static func container(inMemory: Bool) throws -> ModelContainer {
+        #if DEBUG
+        // UI tests keep their own throwaway database: -store <name>
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "-store"), i + 1 < args.count {
+            let url = URL.temporaryDirectory.appending(path: "\(args[i + 1]).store")
+            return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+        }
+        #endif
+        return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: cloud))
+    }
+}

@@ -1,0 +1,46 @@
+# Fitter
+
+An iPhone app for getting lean: calories, weight, photos, measurements and simple training. Tap any number to see the maths behind it.
+
+- **Today**: calories left, weight trend, today's session, challenges, longevity markers
+- **Food**: snap a meal for an AI estimate, correct it, save it. Or type it in. Plus 11 lazy meals
+- **Body**: weight chart, progress photos and videos, comparison slider, measurements
+- **Train**: 3 strength sessions and 3 incline walks a week, gym or home, with animated demos
+
+Built with SwiftUI, SwiftData and HealthKit. Needs Xcode 26 and iOS 18 or later. No other dependencies.
+
+## Run it on your iPhone
+
+1. Open `Fitter.xcodeproj` and plug in your iPhone.
+2. Select the Fitter target, then Signing & Capabilities, and choose your Apple ID as the team.
+3. Press Run.
+
+With a free Apple ID the app stops opening after 7 days until you run it again from Xcode. A paid Apple Developer account removes that limit.
+
+## Food AI
+
+Paste an Anthropic API key in Settings inside the app. It is stored in the phone's Keychain. **Never put a key in this repo.** Each photo you snap is sent to Anthropic for the estimate. Everything else stays on the phone.
+
+## iCloud sync (off)
+
+Until this is on, the data exists only on the phone: deleting the app deletes it. It needs a paid Apple Developer account.
+
+1. In Signing & Capabilities add iCloud, tick CloudKit and create a container. Add Background Modes and tick Remote notifications.
+2. In `Fitter/Models/Models.swift` change `Store.cloud` from `.none` to `.automatic`.
+
+## Tests
+
+Press ⌘U in Xcode. Unit tests cover the maths, UI tests walk through the main flows with made-up data.
+
+To see the app with made-up data, add the launch argument `-demo` (nothing is saved). `-gallery` shows every exercise figure.
+
+## Where things are
+
+| Folder | What |
+|---|---|
+| `Fitter/Core` | Formulas, coaching logic, exercises, meals |
+| `Fitter/Models` | What gets saved |
+| `Fitter/Services` | Apple Health, food AI |
+| `Fitter/Views` | Screens |
+
+Estimates only, not medical advice.

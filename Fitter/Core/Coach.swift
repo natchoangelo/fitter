@@ -1,0 +1,177 @@
+import Foundation
+
+/// Turns saved data into today's numbers.
+struct Coach {
+    let now: Date
+    let profile: Profile
+    let weights: [DayValue]
+    let trend: [DayValue]
+    let kg: Double
+    let resting: Double
+    let formulaBurn: Double
+    let measuredBurn: Double?
+    let burn: Double
+    let target: Double
+    let protein: Double
+    /// Burned minus eaten over all full days, in kcal.
+    let banked: Double
+    let kcalByDay: [Date: Double]
+    let proteinByDay: [Date: Double]
+    let workouts: [WorkoutLog]
+    let waist: Double?
+    let latest: [KeyPath<Measurement, Double?>: Double]
+
+    static let parts: [KeyPath<Measurement, Double?>] = [\.waist, \.neck, \.chest, \.shoulders, \.arm, \.thigh, \.hips]
+    private let cal = Calendar.current
+
+    init(profile: Profile, weighIns: [WeighIn], foods: [FoodEntry], workouts: [WorkoutLog], measurements: [Measurement], now: Date = .now) {
+        let cal = Calendar.current
+        self.now = now
+        self.profile = profile
+        self.workouts = workouts
+        weights = weighIns.map { DayValue(day: cal.startOfDay(for: $0.date), value: $0.kg) }.sorted { $0.day < $1.day }
+        trend = Engine.trend(weights)
+        kg = trend.last?.value ?? profile.startKg
+        // The plan is set from data up to Sunday night, so one odd weigh-in can't move this week's target.
+        let monday = cal.startOfDay(for: cal.date(byAdding: .day, value: -((cal.component(.weekday, from: now) + 5) % 7), to: now)!)
+        let planKg = trend.last { $0.day < monday }?.value ?? profile.startKg
+        let age = Engine.age(born: profile.born, on: now)
+        resting = Engine.restingBurn(kg: planKg, cm: profile.heightCm, age: age, sex: profile.sex)
+        formulaBurn = resting * profile.activityRaw
+        kcalByDay = foods.reduce(into: [:]) { $0[cal.startOfDay(for: $1.date), default: 0] += $1.kcal }
+        proteinByDay = foods.reduce(into: [:]) { $0[cal.startOfDay(for: $1.date), default: 0] += $1.protein }
+        measuredBurn = Engine.measuredBurn(weights: weights.filter { $0.day < monday }, intake: kcalByDay.map { DayValue(day: $0.key, value: $0.value) },
+                                           formula: formulaBurn, resting: resting)
+        burn = measuredBurn ?? formulaBurn
+        // Stop cutting once weight is well inside the healthy range.
+        let lean = Engine.bmi(kg: planKg, cm: profile.heightCm) < 21
+        target = lean ? (burn / 50).rounded() * 50 : Engine.calorieTarget(burn: burn, kgPerWeek: profile.paceRaw, sex: profile.sex)
+        // Uses the formula and never the measured burn: that one comes from the scale, so paper and scale would always agree.
+        var saved = 0.0, next = 0, dayKg = trend.first?.value ?? profile.startKg
+        let today = cal.startOfDay(for: now)
+        for (day, eaten) in kcalByDay.sorted(by: { $0.key < $1.key }) where day < today && eaten >= resting * 0.6 {
+            while next < trend.count, trend[next].day <= day { dayKg = trend[next].value; next += 1 }
+            saved += Engine.restingBurn(kg: dayKg, cm: profile.heightCm, age: age, sex: profile.sex) * profile.activityRaw - eaten
+        }
+        banked = saved
+        protein = Engine.proteinTarget(kg: kg, cm: profile.heightCm)
+        let byDate = measurements.sorted { $0.date < $1.date }
+        var latest: [KeyPath<Measurement, Double?>: Double] = [:]
+        for m in byDate { for p in Self.parts { if let v = m[keyPath: p] { latest[p] = v } } }
+        self.latest = latest
+        waist = latest[\.waist]
+    }
+
+    var today: Date { cal.startOfDay(for: now) }
+    var eaten: Double { kcalByDay[today] ?? 0 }
+    var left: Double { target - eaten }
+    var proteinEaten: Double { proteinByDay[today] ?? 0 }
+    var kgPerWeek: Double { Engine.kgPerWeek(burn: burn, intake: target) }
+    var todayKg: Double? { weights.last { $0.day == today }?.value }
+
+    // MARK: Week, Monday to Sunday
+
+    var weekDays: [Date] {
+        let monday = cal.date(byAdding: .day, value: -((cal.component(.weekday, from: today) + 5) % 7), to: today)!
+        return (0..<7).map { cal.date(byAdding: .day, value: $0, to: monday)! }
+    }
+    /// Days before you started don't count towards the budget.
+    var budgetDays: Int {
+        let start = cal.startOfDay(for: min(profile.created, kcalByDay.keys.min() ?? profile.created))
+        return weekDays.filter { $0 >= start }.count
+    }
+    var weekBudget: Double { target * Double(budgetDays) }
+    var weekEaten: Double { weekDays.reduce(0) { $0 + (kcalByDay[$1] ?? 0) } }
+
+    // MARK: Fat loss on paper
+
+    /// Finished days with a believable amount of food logged.
+    var fullDays: [Date: Double] { kcalByDay.filter { $0.key < today && $0.value >= resting * 0.6 } }
+
+    var lost: Double { (trend.first?.value ?? profile.startKg) - kg }
+
+    // MARK: Waist
+
+    var waistGoal: Double { Engine.waistGoal(cm: profile.heightCm) }
+    /// Roughly 1 cm of waist for each kg lost.
+    var kgToWaistGoal: Double? { waist.map { max(0, $0 - waistGoal) } }
+    var weeksToWaistGoal: Int? {
+        guard let need = kgToWaistGoal else { return nil }
+        let ratio = burn / max(formulaBurn, 1)
+        let days = Engine.days(from: kg, to: kg - need, intake: target) { w in
+            Engine.restingBurn(kg: w, cm: profile.heightCm, age: Engine.age(born: profile.born, on: now), sex: profile.sex) * profile.activityRaw * ratio
+        }
+        return days.map { Int((Double($0) / 7).rounded(.up)) }
+    }
+    var bodyFat: Double? {
+        guard let waist, let neck = latest[\.neck] else { return nil }
+        return Engine.bodyFat(sex: profile.sex, cm: profile.heightCm, waist: waist, neck: neck, hips: latest[\.hips])
+    }
+
+    // MARK: Training
+
+    var weekWorkouts: [WorkoutLog] { workouts.filter { $0.date >= weekDays[0] } }
+    var walksDone: Int { workouts.filter { $0.planID == Plan.walkID }.count }
+    var walkLevel: WalkLevel { Plan.levels[Plan.level(walksDone: walksDone)] }
+    var plannedToday: String? { Plan.planned(on: now) }
+    func done(_ day: Date) -> [WorkoutLog] { workouts.filter { cal.isDate($0.date, inSameDayAs: day) } }
+
+    func lastSets(_ exercise: String) -> [SetLog] {
+        for w in workouts.sorted(by: { $0.date > $1.date }) {
+            let s = w.sets.filter { $0.exercise == exercise }
+            if !s.isEmpty { return s }
+        }
+        return []
+    }
+    func best(_ exercise: String) -> Double? {
+        workouts.flatMap(\.sets).filter { $0.exercise == exercise && $0.kg > 0 }.map { Engine.oneRepMax(kg: $0.kg, reps: $0.reps) }.max()
+    }
+
+    // MARK: Challenges
+
+    var weighStreak: Int { Engine.streak(Set(weights.map(\.day)), today: now) }
+    var foodStreak: Int { Engine.streak(Set(kcalByDay.keys), today: now) }
+
+    struct Challenge: Identifiable {
+        var id: String { name }
+        var name: String
+        var symbol: String
+        var done: Int
+        var goal: Int
+        var why: String
+        var complete: Bool { done >= goal }
+    }
+
+    var challenges: [Challenge] {
+        let past = weekDays.filter { $0 <= today }
+        return [
+            Challenge(name: "Train", symbol: "figure.strengthtraining.traditional", done: weekWorkouts.count, goal: 6,
+                      why: "3 strength sessions and 3 walks. Strength tells your body to keep muscle while fat goes."),
+            Challenge(name: "Protein", symbol: "bolt.fill", done: past.filter { (proteinByDay[$0] ?? 0) >= protein * 0.9 }.count, goal: 5,
+                      why: "Reach 90% of your protein target on 5 days. Protein keeps you full and protects muscle."),
+            Challenge(name: "Weigh in", symbol: "scalemass.fill", done: past.filter { d in weights.contains { $0.day == d } }.count, goal: 6,
+                      why: "Six points a week make the trend line trustworthy. Single days don't matter."),
+            Challenge(name: "Log food", symbol: "camera.fill", done: past.filter { (kcalByDay[$0] ?? 0) >= resting * 0.6 }.count, goal: 6,
+                      why: "Six full days let the app measure your real burn instead of guessing it."),
+        ]
+    }
+
+    struct Badge: Identifiable {
+        var id: String { name }
+        var name: String
+        var symbol: String
+        var earned: Bool
+        var how: String
+    }
+
+    var badges: [Badge] {
+        [
+            Badge(name: "First kilo", symbol: "1.circle.fill", earned: lost >= 1, how: "Trend weight down 1 kg, or about 7,700 kcal."),
+            Badge(name: "7-day streak", symbol: "flame.fill", earned: weighStreak >= 7, how: "Weigh in 7 days in a row."),
+            Badge(name: "10 sessions", symbol: "dumbbell.fill", earned: workouts.count >= 10, how: "Finish 10 workouts of any kind."),
+            Badge(name: "Hill climber", symbol: "mountain.2.fill", earned: walksDone >= 12, how: "Finish 12 incline walks."),
+            Badge(name: "Five kilos", symbol: "5.circle.fill", earned: lost >= 5, how: "Trend weight down 5 kg, or about 38,500 kcal."),
+            Badge(name: "Half height", symbol: "ruler.fill", earned: (waist ?? .infinity) < waistGoal, how: "Waist under half your height."),
+        ]
+    }
+}

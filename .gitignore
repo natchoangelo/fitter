@@ -1,0 +1,9 @@
+.DS_Store
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+# Never commit keys or personal data
+*.env
+Secrets*
+Local/
