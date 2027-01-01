@@ -131,7 +131,7 @@ struct TodayView: View {
         if let d = done.first { return "Done, \(Int((d.seconds / 60).rounded())) min" }
         guard let id = coach.plannedToday else { return "Muscle grows while you rest" }
         if id == Plan.walkID { return "\(coach.walkLevel.minutes.whole) min at \(coach.walkLevel.incline.short)%" }
-        return "About \(Plan.minutes(Plan.strength.first { $0.id == id }?.gym ?? [])) min"
+        return "About \(Plan.minutes(Plan.strength.first { $0.id == id }.map { Plan.exercises($0, home: false, focus: coach.focus) } ?? [])) min"
     }
 
     private var challenges: some View {

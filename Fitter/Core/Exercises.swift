@@ -184,6 +184,32 @@ struct Exercise: Identifiable {
     ]
 }
 
+/// What the trainer can tell you to work on. Each muscle group has gym and home exercises in the plan.
+enum Focus: String, Codable, CaseIterable, Identifiable {
+    case chest, back, shoulders, arms, core, legs, glutes, fat
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .glutes: "Glutes and hamstrings"
+        case .legs: "Thighs"
+        case .fat: "Losing fat"
+        default: rawValue.capitalized
+        }
+    }
+    var exercises: Set<String> {
+        switch self {
+        case .chest: ["bench", "incline", "pushup"]
+        case .back: ["row1", "pulldown", "seatedrow", "bandrow", "bandpull"]
+        case .shoulders: ["press", "bandpress"]
+        case .arms: ["curl", "bandcurl"]
+        case .core: ["plank", "deadbug"]
+        case .legs: ["goblet", "squat", "lunge"]
+        case .glutes: ["rdl", "bridge"]
+        case .fat: []
+        }
+    }
+}
+
 struct StrengthDay: Identifiable {
     var id: String
     var name: String
@@ -204,6 +230,19 @@ enum Plan {
         StrengthDay(id: "C", name: "Strength C", gym: ["lunge", "incline", "seatedrow", "curl"], home: ["lunge", "pushup", "bandrow", "bandcurl"]),
     ]
     static let walkID = "walk"
+
+    /// Two muscle groups at most, so sessions stay short.
+    static let maxFocus = 2
+
+    /// A day's exercises, with one extra set for what the trainer said to work on.
+    static func exercises(_ day: StrengthDay, home: Bool, focus: [Focus] = []) -> [Exercise] {
+        let more = focus.filter { $0 != .fat }.prefix(maxFocus).reduce(into: Set<String>()) { $0.formUnion($1.exercises) }
+        return (home ? day.home : day.gym).compactMap { Exercise.byID[$0] }.map { e in
+            var e = e
+            if more.contains(e.id) { e.sets += 1 }
+            return e
+        }
+    }
 
     /// Monday first.
     static let week: [String?] = ["A", walkID, "B", walkID, "C", walkID, nil]
@@ -226,8 +265,8 @@ enum Plan {
     static func level(walksDone: Int) -> Int { min(walksDone / 6, levels.count - 1) }
 
     /// 3 min warm-up, then about 40 s a set (70 s if each side) and 75 s rest.
-    static func minutes(_ ids: [String]) -> Int {
-        let seconds = ids.compactMap { Exercise.byID[$0] }.reduce(0) { $0 + $1.sets * (($1.eachSide ? 70 : 40) + 75) }
+    static func minutes(_ exercises: [Exercise]) -> Int {
+        let seconds = exercises.reduce(0) { $0 + $1.sets * (($1.eachSide ? 70 : 40) + 75) }
         return Int((3 + Double(seconds) / 60).rounded())
     }
 }

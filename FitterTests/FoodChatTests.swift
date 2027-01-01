@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+import UIKit
 @testable import Fitter
 
 @MainActor struct FoodChatTests {
@@ -61,6 +62,39 @@ import Testing
         let chat = FoodChat()
         chat.receive(try reply(items: false))
         #expect(chat.messages.count == 1 && chat.messages[0].meal == nil)
+    }
+
+    private func photo(_ color: UIColor, edge: CGFloat = 50) throws -> FoodChat.Photo {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: edge, height: edge), format: format).image { color.setFill(); $0.fill(CGRect(x: 0, y: 0, width: edge, height: edge)) }
+        return try #require(FoodChat.Photo(image))
+    }
+
+    @Test func photosGoBeforeTheWordsAndAreShrunk() throws {
+        let p = try photo(.red, edge: 3000)
+        #expect(p.image.size == CGSize(width: 1024, height: 1024))
+        let both = FoodAI.content("Salmon", photos: [p.jpeg, p.jpeg])
+        #expect(both.map { $0["type"] as? String } == ["image", "image", "text"])
+        #expect((both[0]["source"] as? [String: Any])?["data"] as? String == p.jpeg.base64EncodedString())
+        #expect(FoodAI.content("", photos: [p.jpeg]).count == 1, "A photo alone is enough")
+        #expect(JSONSerialization.isValidJSONObject(FoodAI.body(chat: [["role": "user", "content": both]])))
+    }
+
+    @Test func thePhotoLandsInTheDiaryAndSurvivesACorrection() throws {
+        let context = ModelContext(try Store.container(inMemory: true)), chat = FoodChat()
+        let plate = try photo(.red), label = try photo(.blue)
+        chat.messages.append(.init(mine: true, text: "", photos: [plate]))
+        chat.receive(try reply())
+        chat.add(chat.messages[1].id, on: .now, in: context)
+        #expect(try entries(context).map(\.photo) == [plate.jpeg])
+        chat.messages.append(.init(mine: true, text: "Here is the label", photos: [label]))
+        chat.receive(try reply(grams: 200, kcal: 400, corrects: true))
+        chat.add(chat.messages[3].id, on: .now, in: context)
+        #expect(try entries(context).map(\.photo) == [plate.jpeg])
+        chat.messages.append(.init(mine: true, text: "And an apple"))
+        chat.receive(try reply())
+        #expect(chat.messages[5].meal?.photo == nil, "A new meal doesn't get the old photo")
     }
 
     /// Claude rejects a conversation whose earlier part was changed.

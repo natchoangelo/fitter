@@ -79,9 +79,10 @@ struct CoachReader<Content: View>: View {
     @Query private var foods: [FoodEntry]
     @Query private var workouts: [WorkoutLog]
     @Query private var measurements: [Measurement]
+    @Query private var reviews: [TrainerReview]
     var body: some View {
         TimelineView(.everyMinute) { t in // rolls over at midnight
-            content(Coach(profile: profile, weighIns: weighIns, foods: foods, workouts: workouts, measurements: measurements, now: t.date))
+            content(Coach(profile: profile, weighIns: weighIns, foods: foods, workouts: workouts, measurements: measurements, reviews: reviews, now: t.date))
         }
     }
 }

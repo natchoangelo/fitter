@@ -3,8 +3,8 @@
 An iPhone app for getting lean: calories, weight, photos, measurements and simple training. Tap any number to see the maths behind it.
 
 - **Today**: calories left, weight trend, today's session, challenges, longevity markers
-- **Food**: tell the chat what you ate, or snap a photo, for an AI estimate. Correct it, save it. Or enter it by hand. Plus 11 lazy meals
-- **Body**: weight chart, progress photos and videos, comparison slider, measurements
+- **Food**: tell the chat what you ate, with photos if you like, for an AI estimate. Correct it, save it. Or enter it by hand. Plus 11 lazy meals
+- **Body**: weight chart, progress photos and videos, comparison slider, measurements, and an AI trainer that looks at your photos and says what to work on
 - **Train**: 3 strength sessions and 3 incline walks a week, gym or home, with animated demos
 
 Built with SwiftUI, SwiftData and HealthKit. Needs Xcode 26 and iOS 18 or later. No other dependencies.
@@ -17,9 +17,9 @@ Built with SwiftUI, SwiftData and HealthKit. Needs Xcode 26 and iOS 18 or later.
 
 With a free Apple ID the app stops opening after 7 days until you run it again from Xcode. A paid Apple Developer account removes that limit.
 
-## Food AI
+## AI key
 
-Paste an Anthropic API key in Settings inside the app. It is stored in the phone's Keychain. **Never put a key in this repo.** Food photos and what you write in the food chat are sent to Anthropic for the estimate. Everything else stays on the phone.
+Paste an Anthropic API key in Settings inside the app. It is stored in the phone's Keychain. **Never put a key in this repo.** Food photos and what you write in the food chat are sent to Anthropic for the estimate. When you ask the trainer for a review, the body photos you pick, your measurements and a training summary are sent too, and only then. Everything else stays on the phone.
 
 ## iCloud sync (off)
 

@@ -16,6 +16,8 @@ struct BodyView: View {
     @State private var comparing = false
     @State private var measuring = false
     @State private var history = false
+    @State private var training = false
+    @Query(sort: \TrainerReview.date, order: .reverse) private var reviews: [TrainerReview]
 
     enum CameraMode: Int, Identifiable { case photo, video; var id: Int { rawValue } }
 
@@ -25,6 +27,7 @@ struct BodyView: View {
                 VStack(spacing: 14) {
                     weightCard
                     photos
+                    trainer
                     measures
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
@@ -37,6 +40,7 @@ struct BodyView: View {
             .sheet(item: $open) { ShotView(shot: $0) }
             .sheet(isPresented: $comparing) { CompareView(shots: shots.filter { $0.image != nil }.reversed()) }
             .sheet(isPresented: $measuring) { MeasureSheet(coach: coach) }
+            .sheet(isPresented: $training) { TrainerView(coach: coach) }
             .sheet(isPresented: $history) { WeightHistory() }
         }
     }
@@ -117,6 +121,24 @@ struct BodyView: View {
             Text("Same spot, same light, same time of day.").font(.footnote).foregroundStyle(.secondary)
         }
         .card()
+    }
+
+    private var trainer: some View {
+        let ready = shots.contains { $0.image != nil } || !reviews.isEmpty
+        let top = reviews.first?.advice?.focus.prefix(2).map(\.area.name).joined(separator: ", ")
+        return Button { training = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "figure.strengthtraining.traditional").font(.title3).foregroundStyle(Color.brand).frame(width: 44, height: 44).background(Color.brand.opacity(0.14), in: .circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Trainer").font(.headline).foregroundStyle(Color.primary)
+                    Text(top.map { "Work on: \($0)" } ?? (ready ? "See what to work on" : "Add a progress photo first")).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+            }
+            .card()
+        }
+        .buttonStyle(PressStyle()).disabled(!ready)
     }
 
     private func add(_ s: Shot) {

@@ -96,8 +96,21 @@ import SwiftData
     }
 }
 
+/// What the AI trainer said about your photos.
+@Model final class TrainerReview {
+    var date: Date = Date()
+    var data: Data = Data()
+    /// Its muscle groups get an extra set in the plan.
+    var inPlan: Bool = false
+    init(date: Date = .now, advice: Advice) {
+        self.date = date
+        data = (try? JSONEncoder().encode(advice)) ?? Data()
+    }
+    var advice: Advice? { try? JSONDecoder().decode(Advice.self, from: data) }
+}
+
 enum Store {
-    static let schema = Schema([Profile.self, WeighIn.self, FoodEntry.self, BodyShot.self, Measurement.self, WorkoutLog.self])
+    static let schema = Schema([Profile.self, WeighIn.self, FoodEntry.self, BodyShot.self, Measurement.self, WorkoutLog.self, TrainerReview.self])
 
     /// Change to `.automatic` once the iCloud capability is added (see README).
     static let cloud: ModelConfiguration.CloudKitDatabase = .none

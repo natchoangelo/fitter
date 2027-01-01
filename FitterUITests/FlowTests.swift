@@ -118,6 +118,32 @@ final class FlowTests: XCTestCase {
         shot("chat-diary")
     }
 
+    func testFoodChatPhotoFromLibrary() {
+        launch(["-demo", "-tab", "1", "-fakeai"])
+        tap(app.buttons["What did you eat?"])
+        tap(app.buttons["Add photo"])
+        XCTAssertTrue(app.buttons["Photo library"].waitForExistence(timeout: 4))
+        sleep(1); shot("chat-menu")
+        app.buttons["Photo library"].tap()
+        let first = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 15), "The library opens")
+        sleep(2) // Apple's picker runs in its own process, so its photos only take taps by position.
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        sleep(1); shot("chat-library")
+        app.buttons["Add"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.images["Attached photo"].waitForExistence(timeout: 10))
+        let field = app.textViews["What did you eat?"].exists ? app.textViews["What did you eat?"] : app.textFields["What did you eat?"]
+        field.tap(); app.typeText("The frozen salmon from Picard")
+        shot("chat-attached")
+        tap(app.buttons["Send"])
+        XCTAssertTrue(text(containing: "Got 1 photo").waitForExistence(timeout: 6), "The photo was sent")
+        sleep(1); shot("chat-photo")
+        tap(app.buttons["Add"])
+        tap(app.buttons["Done"])
+        XCTAssertTrue(text(containing: "1,335").waitForExistence(timeout: 4), "895 + 440")
+        sleep(1); shot("chat-photo-diary")
+    }
+
     func testFoodChatWithoutKey() {
         launch(["-demo", "-tab", "1"])
         tap(app.buttons["What did you eat?"])
@@ -176,6 +202,32 @@ final class FlowTests: XCTestCase {
         tap(button("Waist"))
         XCTAssertTrue(app.staticTexts["Waist goal"].waitForExistence(timeout: 4))
         shot("waist")
+    }
+
+    func testTrainer() {
+        launch(["-demo", "-tab", "2", "-fakeai"])
+        app.swipeUp(velocity: .slow)
+        tap(button("Trainer"))
+        XCTAssertTrue(app.buttons["Send 1 photo"].waitForExistence(timeout: 4), "The newest photo is picked")
+        XCTAssertTrue(text(containing: "to Anthropic").exists, "Says what is sent before sending")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo from'")).element(boundBy: 1))
+        sleep(1); shot("trainer-setup")
+        tap(app.buttons["Send 2 photos"])
+        XCTAssertTrue(app.staticTexts["Back"].waitForExistence(timeout: 6))
+        sleep(1); shot("trainer-1")
+        app.swipeUp(); sleep(1); shot("trainer-2")
+        app.swipeUp(); app.swipeUp()
+        tap(app.buttons["Add to my plan"])
+        XCTAssertTrue(text(containing: "In your plan").waitForExistence(timeout: 3))
+        shot("trainer-3")
+        tap(app.buttons["Done"])
+        XCTAssertTrue(text(containing: "Work on: Back").waitForExistence(timeout: 4))
+        shot("trainer-body")
+        app.tabBars.buttons["Train"].tap()
+        tap(button("Monday"))
+        XCTAssertTrue(text(containing: "+1 focus").waitForExistence(timeout: 4))
+        XCTAssertTrue(text(containing: "4 × 8–12 each side").exists, "The row gets a fourth set")
+        sleep(1); shot("trainer-train")
     }
 
     func testSettings() {

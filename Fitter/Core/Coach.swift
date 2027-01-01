@@ -20,15 +20,18 @@ struct Coach {
     let workouts: [WorkoutLog]
     let waist: Double?
     let latest: [KeyPath<Measurement, Double?>: Double]
+    /// What the trainer added to the plan.
+    let focus: [Focus]
 
     static let parts: [KeyPath<Measurement, Double?>] = [\.waist, \.neck, \.chest, \.shoulders, \.arm, \.thigh, \.hips]
     private let cal = Calendar.current
 
-    init(profile: Profile, weighIns: [WeighIn], foods: [FoodEntry], workouts: [WorkoutLog], measurements: [Measurement], now: Date = .now) {
+    init(profile: Profile, weighIns: [WeighIn], foods: [FoodEntry], workouts: [WorkoutLog], measurements: [Measurement], reviews: [TrainerReview] = [], now: Date = .now) {
         let cal = Calendar.current
         self.now = now
         self.profile = profile
         self.workouts = workouts
+        focus = reviews.filter(\.inPlan).max { $0.date < $1.date }?.advice?.muscles ?? []
         weights = weighIns.map { DayValue(day: cal.startOfDay(for: $0.date), value: $0.kg) }.sorted { $0.day < $1.day }
         trend = Engine.trend(weights)
         kg = trend.last?.value ?? profile.startKg

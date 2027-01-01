@@ -34,7 +34,7 @@ enum FoodAIError: LocalizedError {
         case .badKey: "The AI key was rejected. Check it in Settings."
         case .billing: "The AI account needs credit."
         case .busy: "The AI service is busy. Try again in a moment."
-        case .offline: "No connection. Try again, or enter it yourself."
+        case .offline: "No connection. Try again."
         case .refused: "The AI couldn't answer this one. Enter it yourself."
         case .unreadable: "The answer was incomplete. Try again."
         case .other(let code): "The AI service returned error \(code)."
@@ -99,13 +99,13 @@ enum FoodAI {
         ] as [String: Any]]
     }()
 
-    private static func request(_ messages: [[String: Any]], fields: [String: Any], system: String? = nil) -> [String: Any] {
+    static func request(_ messages: [[String: Any]], fields: [String: Any], system: String? = nil, effort: String = "low") -> [String: Any] {
         let schema: [String: Any] = ["type": "object", "additionalProperties": false, "required": fields.keys.sorted(), "properties": fields]
         var body: [String: Any] = [
             "model": model,
             "max_tokens": 16000,
             "fallbacks": "default",
-            "output_config": ["effort": "low", "format": ["type": "json_schema", "schema": schema]],
+            "output_config": ["effort": effort, "format": ["type": "json_schema", "schema": schema]],
             "messages": messages,
         ]
         body["system"] = system
@@ -121,16 +121,17 @@ enum FoodAI {
         such as cooking oil. If there is no food or drink, set is_food to false and return no items.
         """
         if !note.isEmpty { prompt += "\n\nThe person eating it adds: \(note)" }
-        return request([["role": "user", "content": [
-            ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]],
-            ["type": "text", "text": prompt],
-        ]]], fields: ["is_food": flag, "items": items, "hidden": text])
+        return request([["role": "user", "content": content(prompt, photos: [jpeg])]], fields: ["is_food": flag, "items": items, "hidden": text])
     }
 
     /// Stays the same for a whole chat: Claude rejects a conversation whose start was changed.
     private static let chatRules = """
     You are the food diary inside a calorie app. The person tells you what they ate or drank, often by voice and \
-    loosely. Work out the calories.
+    loosely, sometimes with photos. Work out the calories.
+
+    Photos: judge portions from the plate, cutlery and packaging, and read nutrition labels. What the person writes wins \
+    over what you see. Several photos in one message show the same meal unless they say otherwise. For a photo of a \
+    package, count what they say they ate of it, or one normal portion, not the whole package.
 
     "items": each food or drink separately, with its most likely weight in grams as eaten, and its energy and macros \
     for that weight. Use what you know about named brands and shops. When an amount is missing, assume a normal adult \
@@ -152,6 +153,15 @@ enum FoodAI {
 
     Write in the language the person uses.
     """
+
+    /// One chat message from the person: photos first, then the words.
+    static func content(_ words: String, photos: [Data]) -> [[String: Any]] {
+        photos.map(image) + (words.isEmpty ? [] : [["type": "text", "text": words]])
+    }
+
+    static func image(_ jpeg: Data) -> [String: Any] {
+        ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]]
+    }
 
     static func body(chat: [[String: Any]]) -> [String: Any] {
         request(chat, fields: ["reply": text, "title": text, "items": items, "corrects_previous": flag], system: chatRules)
@@ -177,7 +187,7 @@ enum FoodAI {
         var content: [Block]
     }
 
-    private static func decode<T: Decodable>(_ data: Data) throws -> T {
+    static func decode<T: Decodable>(_ data: Data) throws -> T {
         guard let reply = try? JSONDecoder().decode(Reply.self, from: data) else { throw FoodAIError.unreadable }
         if reply.stop_reason == "refusal" { throw FoodAIError.refused }
         guard reply.stop_reason == "end_turn", let text = reply.content.last(where: { $0.type == "text" })?.text,
@@ -191,13 +201,28 @@ enum FoodAI {
 enum FakeAI {
     static func reply(to body: Data) throws -> Data {
         let sent = try JSONSerialization.jsonObject(with: body) as? [String: Any]
-        let again = (sent?["messages"] as? [Any] ?? []).count > 1
+        let format = (sent?["output_config"] as? [String: Any])?["format"] as? [String: Any]
+        if ((format?["schema"] as? [String: Any])?["properties"] as? [String: Any])?["focus"] != nil { return try trainer() }
+        let messages = sent?["messages"] as? [[String: Any]] ?? []
+        let again = messages.count > 1
+        let photos = (messages.last?["content"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "image" }.count
         let salmon = again ? #"{"name":"Salmon","grams":200,"kcal":400,"protein_g":40,"carbs_g":0,"fat_g":26}"# : #"{"name":"Salmon","grams":125,"kcal":250,"protein_g":25,"carbs_g":0,"fat_g":16}"#
         let text = """
         {"title":"Salmon, rice and greens","corrects_previous":\(again),
-        "reply":"\(again ? "Changed it to a 200 g fillet." : "I assumed one plain 125 g fillet. Was there any sauce or butter?")",
+        "reply":"\(again ? "Changed it to a 200 g fillet." : "\(photos > 0 ? "Got \(photos) photo. " : "")I assumed one plain 125 g fillet. Was there any sauce or butter?")",
         "items":[\(salmon),{"name":"Cooked rice","grams":100,"kcal":130,"protein_g":3,"carbs_g":28,"fat_g":0},
         {"name":"Spinach","grams":100,"kcal":25,"protein_g":3,"carbs_g":1,"fat_g":0},{"name":"Green beans","grams":100,"kcal":35,"protein_g":2,"carbs_g":5,"fat_g":0}]}
+        """
+        return try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": text]]])
+    }
+
+    private static func trainer() throws -> Data {
+        let text = """
+        {"usable":true,"problem":"","summary":"You have a solid frame and strong legs to build on. Most of the change you want will come from a smaller waist and a stronger upper back.",
+        "strengths":["Thighs look strong for a beginner","Shoulders are level"],"body_fat_low":24,"body_fat_high":28,
+        "focus":[{"area":"back","seen":"Your shoulders roll forward a little and your upper back looks flat.","how":"Pause for one second with your shoulder blades squeezed on every row."},
+        {"area":"fat","seen":"Most of your fat sits around the waist.","how":"Keep the 3 walks and your calorie target. Crunches won't shrink it."},
+        {"area":"core","seen":"Your lower back arches when you stand.","how":"Breathe out fully and keep your ribs down in the plank."}]}
         """
         return try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": text]]])
     }

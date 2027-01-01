@@ -72,22 +72,26 @@ struct TrainView: View {
     }
 
     private func strengthCard(_ day: StrengthDay) -> some View {
-        let ids = home ? day.home : day.gym
+        let exercises = Plan.exercises(day, home: home, focus: coach.focus)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(day.name).font(.title2.bold())
                 Spacer()
-                Text("≈ \(Plan.minutes(ids)) min").foregroundStyle(.secondary)
+                Text("≈ \(Plan.minutes(exercises)) min").foregroundStyle(.secondary)
             }
             .padding(.bottom, 8)
-            ForEach(ids.compactMap { Exercise.byID[$0] }) { e in
+            ForEach(exercises) { e in
                 Divider()
                 Button { detail = e } label: {
                     HStack(spacing: 12) {
                         FigureView(exercise: e, animated: false).frame(width: 66, height: 66)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(e.name).font(.headline).foregroundStyle(Color.primary)
-                            Text("\(e.sets) × \(e.target)").font(.footnote).foregroundStyle(.secondary)
+                            HStack(spacing: 6) {
+                                Text("\(e.sets) × \(e.target)").foregroundStyle(.secondary)
+                                if e.sets > Exercise.byID[e.id]?.sets ?? e.sets { Text("+1 focus").bold().foregroundStyle(Color.brand) }
+                            }
+                            .font(.footnote)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)

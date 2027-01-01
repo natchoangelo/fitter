@@ -18,7 +18,7 @@ struct StrengthSession: View {
     @State private var records: [String] = []
     private let started = Date.now
 
-    private var exercises: [Exercise] { (home ? day.home : day.gym).compactMap { Exercise.byID[$0] } }
+    private var exercises: [Exercise] { Plan.exercises(day, home: home, focus: coach.focus) }
     private var exercise: Exercise { exercises[index] }
     private var done: Int { sets.filter { $0.exercise == exercise.id }.count }
 
@@ -96,7 +96,7 @@ struct StrengthSession: View {
 
     private func prepare() {
         let last = coach.lastSets(exercise.id)
-        kg = exercise.startKg.map { start in Engine.nextWeight(last: last, topReps: exercise.reps.upperBound, sets: exercise.sets, step: exercise.step) ?? start } ?? 0
+        kg = exercise.startKg.map { start in Engine.nextWeight(last: last, topReps: exercise.reps.upperBound, sets: Exercise.byID[exercise.id]?.sets ?? exercise.sets, step: exercise.step) ?? start } ?? 0
         reps = exercise.reps.lowerBound
     }
 

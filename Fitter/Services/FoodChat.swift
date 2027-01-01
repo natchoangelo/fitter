@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 
 /// One conversation about one day's food. Lives until the day changes or the app closes: what matters ends up in the diary.
 @MainActor @Observable final class FoodChat {
@@ -8,12 +9,28 @@ import SwiftData
         let id = UUID()
         var mine: Bool
         var text: String
+        var photos: [Photo] = []
         var meal: Meal?
     }
+
+    /// Shrunk once. The same bytes go to Claude every time, and into the diary.
+    struct Photo: Identifiable {
+        let id = UUID()
+        let image: UIImage
+        let jpeg: Data
+        init?(_ original: UIImage) {
+            image = original.scaled(maxEdge: 1024)
+            guard let jpeg = image.jpegData(compressionQuality: 0.8) else { return nil }
+            self.jpeg = jpeg
+        }
+    }
+
+    static let maxPhotos = 4
 
     struct Meal {
         var title: String
         var rows: [FoodRow]
+        var photo: Data?
         /// The diary entry, once added. A correction takes over the entry of the meal it corrects.
         var entry: FoodEntry?
         var added = false
@@ -30,11 +47,11 @@ import SwiftData
     /// What Claude sees. Only ever added to, and its own messages go back exactly as they came.
     @ObservationIgnored private(set) var history: [[String: Any]] = []
 
-    func send(_ text: String) async {
+    func send(_ text: String, photos: [Photo] = []) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !busy else { return }
-        history.append(["role": "user", "content": changedGrams + text])
-        messages.append(Message(mine: true, text: text))
+        guard !text.isEmpty || !photos.isEmpty, !busy else { return }
+        history.append(["role": "user", "content": FoodAI.content(changedGrams + text, photos: photos.map(\.jpeg))])
+        messages.append(Message(mine: true, text: text, photos: photos))
         await answer()
     }
 
@@ -55,8 +72,11 @@ import SwiftData
 
     func receive(_ r: (answer: ChatAnswer, content: [[String: Any]])) {
         history.append(["role": "assistant", "content": r.content])
-        var meal = r.answer.items.isEmpty ? nil : Meal(title: r.answer.title, rows: r.answer.items.map(FoodRow.init))
-        if meal != nil, r.answer.corrects_previous, let last = messages.lastIndex(where: { $0.meal != nil }) {
+        let last = messages.lastIndex { $0.meal != nil }
+        let newPhoto = messages[(last.map { $0 + 1 } ?? 0)...].flatMap(\.photos).first?.jpeg
+        var meal = r.answer.items.isEmpty ? nil : Meal(title: r.answer.title, rows: r.answer.items.map(FoodRow.init), photo: newPhoto)
+        if meal != nil, r.answer.corrects_previous, let last {
+            meal?.photo = messages[last].meal?.photo ?? newPhoto
             meal?.entry = messages[last].meal?.liveEntry
             messages[last].meal?.replaced = true
         }
@@ -69,6 +89,7 @@ import SwiftData
         let e = meal.liveEntry ?? FoodEntry(date: Calendar.current.isDateInToday(date) ? .now : date, name: "", kcal: 0, protein: 0)
         e.name = meal.title.isEmpty ? meal.rows.prefix(3).map(\.item.name).joined(separator: ", ") : meal.title
         e.kcal = meal.rows.sum(\.kcal); e.protein = meal.rows.sum(\.protein_g); e.carbs = meal.rows.sum(\.carbs_g); e.fat = meal.rows.sum(\.fat_g)
+        if let photo = meal.photo { e.photo = photo }
         if e.modelContext == nil { context.insert(e) }
         messages[i].meal?.entry = e
         messages[i].meal?.added = true
@@ -78,6 +99,6 @@ import SwiftData
     private var changedGrams: String {
         guard let meal = messages.last(where: { $0.meal != nil })?.meal else { return "" }
         let changed = meal.rows.filter { $0.grams != FoodRow($0.item).grams }
-        return changed.isEmpty ? "" : "(In the app I set " + changed.map { "\($0.item.name) to \(Int($0.grams)) g" }.joined(separator: ", ") + ".)\n\n"
+        return changed.isEmpty ? "" : "(In the app I set " + changed.map { "\($0.item.name) to \(Int($0.grams)) g" }.joined(separator: ", ") + ".)\n"
     }
 }
