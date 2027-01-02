@@ -4,6 +4,7 @@ An iPhone app for getting lean: calories, weight, photos, measurements and simpl
 
 - **Today**: calories left, burned vs eaten live from Apple Watch, weight trend, an AI forecast from your habits, today's session, challenges, longevity markers
 - **Food**: tell the chat what you ate, or send up to 4 photos with a few words ("1 of the 10 in the pack"), for an AI estimate. Correct it, save it. Scan a barcode, log a usual meal again with one tap, or enter it by hand. Plus 15 simple recipes with photos, times and steps, and a hand guide that turns grams into palms, fists and thumbs
+- **Coach**: a chat with your own AI trainer and nutritionist. It knows your numbers and habits, remembers what you tell it, looks at photos, and logs food, weight, measurements and workouts or moves training days for you, each with an Undo
 - **Weak spots**: one tap says how hungry you were. After 14 full days it shows when you tend to go over, what keeps you full, and warns you before the next risky moment. Worked out on the phone
 - **Body**: weight chart, progress photos and videos, comparison slider, a guided body check with scale and tape (body fat, fat and lean kilos, 10 measurements), and an AI trainer that looks at your photos and says what to work on
 - **Train**: 3 strength sessions and 3 incline walks a week, gym or home, with animated demos. Swap any day between strength, walk and rest. Every workout is kept in a log
@@ -20,7 +21,9 @@ With a free Apple ID the app stops opening after 7 days until you run it again f
 
 ## AI key
 
-Paste an Anthropic API key in Settings inside the app. It is stored in the phone's Keychain. **Never put a key in this repo.** Food photos and what you write in the food chat are sent to Anthropic for the estimate. When you ask the trainer for a review, the body photos you pick, your measurements and a training summary are sent too, and only then. When you ask for a forecast, your age, sex, height, waist and the last 4 weeks of weigh-ins, calories, meal names and workouts are sent, and only then. A scanned barcode number is looked up at [Open Food Facts](https://world.openfoodfacts.org) (data under the ODbL), without anything about you. Everything else stays on the phone.
+Paste an Anthropic API key in Settings inside the app. It is stored in the phone's Keychain. **Never put a key in this repo.** Food photos and what you write in the food chat are sent to Anthropic for the estimate. When you ask the trainer for a review, the body photos you pick, your measurements and a training summary are sent too, and only then. When you ask for a forecast, your age, sex, height, waist and the last 4 weeks of weigh-ins, calories, meal names and workouts are sent, and only then. When you write to your coach, your message and photos, those same facts, your steps and heart numbers from Apple Health, older diary entries it looks up, and its notes about you are sent. The chat and the notes themselves are kept only on the phone. A scanned barcode number is looked up at [Open Food Facts](https://world.openfoodfacts.org) (data under the ODbL), without anything about you. Everything else stays on the phone.
+
+Settings shows what the AI cost per month and per feature, worked out on the phone from the usage in every answer. Prices are in `Spending.swift`.
 
 ## iCloud sync (off)
 
@@ -41,7 +44,7 @@ To see the app with made-up data, add the launch argument `-demo` (nothing is sa
 |---|---|
 | `Fitter/Core` | Formulas, coaching logic, exercises, meals |
 | `Fitter/Models` | What gets saved |
-| `Fitter/Services` | Apple Health, food AI |
+| `Fitter/Services` | Apple Health, food AI, coach |
 | `Fitter/Views` | Screens |
 
 The food and hand photos are AI-generated.

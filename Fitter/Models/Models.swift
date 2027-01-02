@@ -134,8 +134,39 @@ import SwiftData
     var forecast: Forecast? { try? JSONDecoder().decode(Forecast.self, from: data) }
 }
 
+/// One line of the chat with the coach, as you see it.
+@Model final class ChatLine {
+    var date: Date = Date()
+    var mine: Bool = false
+    var text: String = ""
+    @Attribute(.externalStorage) var pictures: Data?
+    /// Filled in when this is something the coach did, with `text` as its title.
+    var symbol: String = ""
+    var detail: String = ""
+    var undone: Bool = false
+    init(date: Date, mine: Bool, text: String, photos: [Data] = [], symbol: String = "", detail: String = "") {
+        self.date = date
+        self.mine = mine
+        self.text = text
+        pictures = photos.isEmpty ? nil : try? PropertyListEncoder().encode(photos)
+        self.symbol = symbol
+        self.detail = detail
+    }
+    var photos: [Data] { pictures.flatMap { try? PropertyListDecoder().decode([Data].self, from: $0) } ?? [] }
+}
+
+/// A lasting fact about you that the coach wrote down.
+@Model final class CoachNote {
+    var date: Date = Date()
+    var text: String = ""
+    init(date: Date = .now, text: String) {
+        self.date = date
+        self.text = text
+    }
+}
+
 enum Store {
-    static let schema = Schema([Profile.self, WeighIn.self, FoodEntry.self, BodyShot.self, Measurement.self, WorkoutLog.self, TrainerReview.self, ForecastLog.self])
+    static let schema = Schema([Profile.self, WeighIn.self, FoodEntry.self, BodyShot.self, Measurement.self, WorkoutLog.self, TrainerReview.self, ForecastLog.self, ChatLine.self, CoachNote.self])
 
     /// Change to `.automatic` once the iCloud capability is added (see README).
     static let cloud: ModelConfiguration.CloudKitDatabase = .none

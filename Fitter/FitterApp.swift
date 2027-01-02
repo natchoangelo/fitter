@@ -68,6 +68,7 @@ struct RootView: View {
                     TabView(selection: $tab) {
                         Tab("Today", systemImage: "circle.circle", value: 0) { TodayView(coach: coach, tab: $tab) }
                         Tab("Food", systemImage: "fork.knife", value: 1) { FoodView(coach: coach) }
+                        Tab("Coach", systemImage: "bubble.left.and.text.bubble.right", value: 4) { CompanionView(coach: coach) }
                         Tab("Body", systemImage: "figure", value: 2) { BodyView(coach: coach) }
                         Tab("Train", systemImage: "dumbbell", value: 3) { TrainView(coach: coach) }
                     }

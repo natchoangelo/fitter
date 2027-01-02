@@ -85,7 +85,7 @@ enum Trainer {
     }
 
     static func review(photos: [Photo], facts: String) async throws -> Advice {
-        try parse(await FoodAI.send(JSONSerialization.data(withJSONObject: body(photos: photos, facts: facts))))
+        try parse(await FoodAI.send(JSONSerialization.data(withJSONObject: body(photos: photos, facts: facts)), for: .trainer))
     }
 
     /// The numbers that go along with the photos. Nothing that names the person.

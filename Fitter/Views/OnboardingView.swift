@@ -92,13 +92,14 @@ struct SettingsView: View {
                 }
                 Section {
                     Button { keySheet = true } label: { LabeledContent("AI key", value: hasKey ? "Added" : "None") }.foregroundStyle(Color.primary)
+                    NavigationLink { SpendingView() } label: { LabeledContent("AI costs", value: "\(Spending.shared.total(Spending.key(.now)).usd.dollars) this month") }
                     if health.link == .ask {
                         Button("Connect Apple Health") { Task { await health.connect(context) } }
                     } else {
                         Button { healthHelp = true } label: { LabeledContent("Apple Health", value: health.link.rawValue) }.foregroundStyle(Color.primary)
                     }
                 } footer: {
-                    Text("Food photos and what you write in the food chat are sent to Anthropic for the estimate. A scanned barcode number is sent to Open Food Facts. Body photos, weight and measurements are sent only when you ask the trainer for a review. Your food, weight and training history is sent only when you ask for a forecast.")
+                    Text("Food photos and what you write in the food chat are sent to Anthropic for the estimate. A scanned barcode number is sent to Open Food Facts. Body photos, weight and measurements are sent only when you ask the trainer for a review. Your food, weight and training history is sent when you ask for a forecast and when you write to your coach, along with the coach's notes about you.")
                 }
                 Section {
                     Text("Fitter gives estimates, not medical advice. Stop training and see a doctor if you get chest pain, dizziness or unusual breathlessness.").font(.footnote).foregroundStyle(.secondary)

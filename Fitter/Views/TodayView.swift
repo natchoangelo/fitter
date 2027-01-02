@@ -72,25 +72,26 @@ struct TodayView: View {
                     .stroke(Color.food, style: StrokeStyle(lineWidth: 18, lineCap: .round)).rotationEffect(.degrees(-90))
                 VStack(spacing: 0) {
                     Text(abs(coach.left).whole).font(.system(size: 50, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
-                    Text(coach.left >= 0 ? "kcal left" : "kcal over").font(.subheadline).foregroundStyle(.secondary)
+                    Text(coach.left >= 0 ? "kcal left to eat today" : "kcal over today").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .frame(width: 200, height: 200).padding(.top, 10)
             .animation(.spring, value: coach.eaten)
-            .explains(coach.caloriesInsight)
             HStack(spacing: 20) {
-                meter("Protein", coach.proteinEaten, coach.protein, "g", .protein).explains(coach.proteinInsight)
-                meter("Week", coach.weekEaten, coach.weekBudget, "kcal", .food).explains(coach.weekInsight)
+                meter("Protein eaten today", coach.proteinEaten, coach.protein, "g", .protein)
+                meter("Eaten this week", coach.weekEaten, coach.weekBudget, "kcal", .food)
             }
         }
         .card()
+        .accessibilityElement(children: .combine)
+        .explains(coach.caloriesInsight)
     }
 
     private func meter(_ name: String, _ value: Double, _ goal: Double, _ unit: String, _ tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(name).font(.footnote).foregroundStyle(.secondary)
             Bar(fraction: value / max(goal, 1), tint: tint)
-            Text("\(value.whole) / \(goal.whole) \(unit)").font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text("\(value.whole) of \(goal.whole) \(unit)").font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         }
         .accessibilityElement(children: .combine)
     }

@@ -6,6 +6,9 @@ struct Insight: Identifiable {
     var title: String
     var value: String
     var summary: String
+    /// One number on the card, in plain words.
+    struct Part { var value: String; var name: String; var text: String; var tint: Color = .primary }
+    var parts: [Part] = []
     /// The sum, line by line.
     var steps: [(String, String)] = []
     var note: String?
@@ -21,6 +24,26 @@ struct InsightSheet: View {
                     Text(insight.value).font(.system(size: 44, weight: .bold, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1)
                 }
                 Text(insight.summary).font(.body)
+                if !insight.parts.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(insight.parts.enumerated()), id: \.offset) { i, part in
+                            if i > 0 { Divider() }
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(part.name).font(.headline)
+                                    Spacer(minLength: 16)
+                                    Text(part.value).font(.system(.headline, design: .rounded)).monospacedDigit().foregroundStyle(part.tint)
+                                }
+                                Text(part.text).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 14)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+                    if !insight.steps.isEmpty { Text("The maths").font(.title3.bold()).padding(.top, 4).accessibilityAddTraits(.isHeader) }
+                }
                 if !insight.steps.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(insight.steps.enumerated()), id: \.offset) { i, step in
@@ -44,7 +67,7 @@ struct InsightSheet: View {
             .padding(.top, 8)
         }
         .background(Color(.systemGroupedBackground))
-        .presentationDetents([.medium, .large])
+        .presentationDetents(insight.parts.isEmpty ? [.medium, .large] : [.large])
         .presentationDragIndicator(.visible)
     }
 }
@@ -139,9 +162,15 @@ extension Coach {
     }
 
     var caloriesInsight: Insight {
-        Insight(title: "Calories left today", value: "\(left.whole) kcal",
-                summary: left >= 0 ? "Eat up to this and you stay on track." : "You are over today. One day changes little: look at the week instead, and don't skip meals tomorrow.",
-                steps: burnSteps + [("Cut for fat loss", "− \((burn - target).whole) kcal"), ("Target", "\(target.whole) kcal"), ("Eaten", "− \(eaten.whole) kcal")],
+        Insight(title: "Your food today", value: left >= 0 ? "\(left.whole) kcal left" : "\((-left).whole) kcal over",
+                summary: left >= 0 ? "This is what you can still eat today. Eat up to it and you stay on track." : "You are over today. One day changes little: look at the week instead, and don't skip meals tomorrow.",
+                parts: [
+                    .init(value: "\(eaten.whole) of \(target.whole) kcal", name: "Eaten today", text: "The food you've logged today, out of your daily target. The ring fills up as you eat.", tint: .food),
+                    .init(value: "\(proteinEaten.whole) of \(protein.whole) g", name: "Protein today", text: "Try to reach \(protein.whole) g by tonight. It keeps you full and protects your muscles. 250 g of skyr has 27 g, a scoop of whey 24 g.", tint: .protein),
+                    .init(value: "\(weekEaten.whole) of \(weekBudget.whole) kcal", name: "Eaten this week",
+                          text: "Everything since \(firstWeek ? "you started on \(startDay.formatted(.dateTime.weekday(.wide)))" : "Monday"), out of \(budgetDays) × your daily target. A big dinner is fine if the week still adds up.", tint: .food),
+                ],
+                steps: burnSteps + [("Cut for fat loss", "− \((burn - target).whole) kcal"), ("Target", "\(target.whole) kcal"), ("Eaten", "− \(eaten.whole) kcal"), (left >= 0 ? "Left today" : "Over today", "\(abs(left).whole) kcal")],
                 note: measuredBurn == nil ? "Training is already included, so don't add it again. After about 3 weeks of weigh-ins and food logs, the guess is replaced by your measured burn." : "Training is already included, so don't add it again. Your target updates every Monday.")
     }
 
@@ -150,13 +179,6 @@ extension Coach {
                 summary: "Your body counts weeks, not meals. A big dinner fits if the week still adds up.",
                 steps: [("Daily target", "\(target.whole) kcal"), ("Days counted", "× \(budgetDays)"), ("Week budget", "\(weekBudget.whole) kcal"), ("Eaten", "− \(weekEaten.whole) kcal")],
                 note: firstWeek ? "You started on \(startDay.formatted(.dateTime.weekday(.wide))), so only the days since then count this week." : nil)
-    }
-
-    var proteinInsight: Insight {
-        Insight(title: "Protein target", value: "\(protein.whole) g",
-                summary: "Protein keeps you full and protects muscle, so the weight you lose is mostly fat.",
-                steps: [("Healthy weight for your height", "\(min(kg, Engine.weight(bmi: Engine.healthyBMI, cm: profile.heightCm)).one) kg"), ("Protein per kg", "× 1.9 g"), ("Target", "\(protein.whole) g")],
-                note: "For scale: 250 g of skyr has 27 g, a scoop of whey 24 g.")
     }
 
     var weightInsight: Insight {

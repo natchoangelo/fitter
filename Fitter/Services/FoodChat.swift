@@ -60,7 +60,7 @@ import UIKit
         busy = true; error = nil
         defer { busy = false }
         do {
-            receive(try FoodAI.parseChat(await FoodAI.send(JSONSerialization.data(withJSONObject: FoodAI.body(chat: history)))))
+            receive(try FoodAI.parseChat(await FoodAI.send(JSONSerialization.data(withJSONObject: FoodAI.body(chat: history)), for: .food)))
         } catch is CancellationError {} catch {
             // A declined message would be declined again with every later one.
             if case FoodAIError.refused = error { history.removeLast() }

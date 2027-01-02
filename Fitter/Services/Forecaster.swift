@@ -80,7 +80,7 @@ enum Forecaster {
     }
 
     static func ask(_ c: Coach, foods: [FoodEntry]) async throws -> Forecast {
-        try parse(await FoodAI.send(JSONSerialization.data(withJSONObject: body(facts: facts(c, foods: foods)))), kg: c.kg)
+        try parse(await FoodAI.send(JSONSerialization.data(withJSONObject: body(facts: facts(c, foods: foods))), for: .forecast), kg: c.kg)
     }
 
     /// Everything Claude gets to see. Nothing that names the person.

@@ -109,8 +109,9 @@ final class FlowTests: XCTestCase {
     func testNumbersExplainThemselves() {
         launch(["-demo", "-splash"])
         // The opening animation gets out of the way by itself.
-        tap(text(containing: "kcal left"))
-        XCTAssertTrue(app.staticTexts["Calories left today"].waitForExistence(timeout: 4))
+        tap(text(containing: "kcal left to eat today"))
+        XCTAssertTrue(app.staticTexts["Your food today"].waitForExistence(timeout: 4))
+        XCTAssertTrue(text(containing: "since Monday").exists)
         XCTAssertTrue(text(containing: "Cut for fat loss").exists)
         shot("insight")
         app.swipeDown(velocity: .fast)
@@ -168,6 +169,34 @@ final class FlowTests: XCTestCase {
         tap(app.buttons["Done"])
         tap(app.buttons["Close"])
         XCTAssertTrue(salmon.waitForExistence(timeout: 4))
+    }
+
+    func testCoachChat() {
+        launch(["-demo", "-tab", "4", "-fakeai"])
+        XCTAssertTrue(app.buttons["What should I eat next?"].waitForExistence(timeout: 6))
+        sleep(1); shot("coach-empty")
+        tap(app.buttons["What should I eat next?"])
+        XCTAssertTrue(text(containing: "it fits, and it covers").waitForExistence(timeout: 6))
+        func say(_ s: String) {
+            let p = "Ask, or tell me what you ate"
+            tap(app.textViews[p].exists ? app.textViews[p] : app.textFields[p]); app.typeText(s); tap(app.buttons["Send"])
+        }
+        say("I ate a chicken salad")
+        XCTAssertTrue(text(containing: "420 kcal, 38 g protein").waitForExistence(timeout: 6))
+        XCTAssertTrue(text(containing: "a palm of fish").waitForExistence(timeout: 6))
+        sleep(1); shot("coach-logged")
+        say("I'm allergic to peanuts")
+        XCTAssertTrue(text(containing: "Remembered").waitForExistence(timeout: 6))
+        // It is really in the diary, and Undo takes it out again.
+        app.tabBars.buttons["Food"].tap()
+        XCTAssertTrue(button("Chicken salad").waitForExistence(timeout: 4) || text(containing: "Chicken salad").exists)
+        app.tabBars.buttons["Coach"].tap()
+        tap(app.buttons["Undo"].firstMatch)
+        XCTAssertTrue(text(containing: "Undone").waitForExistence(timeout: 4))
+        sleep(1); shot("coach-undone")
+        tap(app.buttons["What I know about you"])
+        XCTAssertTrue(text(containing: "Allergic to peanuts").waitForExistence(timeout: 4))
+        sleep(1); shot("coach-notes")
     }
 
     func testHungerAndWeakSpot() {
@@ -416,14 +445,14 @@ final class FlowTests: XCTestCase {
 
     func testBurnedAndEaten() {
         launch(["-demo"])
-        let card = button("Burned vs eaten")
-        XCTAssertTrue(card.waitForExistence(timeout: 6))
-        XCTAssertTrue(card.label.contains("7,420 steps"))
-        XCTAssertTrue(card.label.contains("412 / "))
+        XCTAssertTrue(text(containing: "Burned vs eaten today").waitForExistence(timeout: 6))
+        XCTAssertTrue(button("Burned vs eaten today").label.contains("412 of "))
         sleep(1); shot("energy")
-        card.tap()
+        tap(button("Burned vs eaten today"))
+        XCTAssertTrue(text(containing: "since midnight").waitForExistence(timeout: 4))
+        XCTAssertTrue(text(containing: "Still to move").exists)
         XCTAssertTrue(text(containing: "Moving, from Apple Health").waitForExistence(timeout: 4))
-        sleep(1); shot("energy-why")
+        sleep(1); shot("energy-why"); app.swipeUp(); sleep(1); shot("energy-why-2")
     }
 
     func testWalkSession() {
@@ -512,6 +541,14 @@ final class FlowTests: XCTestCase {
         tap(app.buttons["Fast"])
         XCTAssertTrue(text(containing: "0.75 kg a week").waitForExistence(timeout: 3))
         shot("settings")
+        let costs = button("AI costs")
+        for _ in 0..<4 where !costs.isHittable { app.swipeUp() }
+        XCTAssertTrue(costs.label.contains("$2.52 this month"), costs.label)
+        tap(costs)
+        XCTAssertTrue(text(containing: "Coach chat").waitForExistence(timeout: 4))
+        sleep(1); shot("costs")
+        app.navigationBars.buttons.firstMatch.tap()
+        for _ in 0..<4 where !app.buttons["Off"].isHittable { app.swipeDown() }
         tap(app.buttons["Off"])
         tap(app.buttons["Done"])
         let line = app.buttons["motivation"]

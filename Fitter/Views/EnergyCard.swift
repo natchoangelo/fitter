@@ -11,7 +11,7 @@ struct EnergyCard: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("Burned vs eaten").font(.headline)
+                    Text("Burned vs eaten today").font(.headline)
                     Spacer()
                     if health.steps != nil { Label("\(e.steps.whole) steps", systemImage: "shoeprints.fill").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary) }
                 }
@@ -24,9 +24,9 @@ struct EnergyCard: View {
                 }
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
-                        Text("Movement")
+                        Text("Movement today")
                         Spacer()
-                        Text("\(e.active.whole) / \(e.moveGoal.whole) kcal").fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.primary)
+                        Text("\(e.active.whole) of \(e.moveGoal.whole) kcal").fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.primary)
                     }
                     .font(.footnote).foregroundStyle(.secondary)
                     Bar(fraction: e.active / max(e.moveGoal, 1), tint: .brand)
@@ -46,7 +46,7 @@ struct EnergyCard: View {
     @ViewBuilder private func left(_ e: EnergyDay) -> some View {
         if e.moveLeft >= 10 {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(e.moveLeft.whole) kcal left to burn").font(.subheadline.bold())
+                Text("Move \(e.moveLeft.whole) kcal more today").font(.subheadline.bold())
                 Text("≈ \(coach.steps(for: e.moveLeft).whole) steps or \(coach.walkMinutes(for: e.moveLeft).whole) min incline walk").font(.footnote).foregroundStyle(.secondary)
             }
         } else {
@@ -67,18 +67,29 @@ struct EnergyCard: View {
 
 extension Coach {
     func energyInsight(_ e: EnergyDay) -> Insight {
-        Insight(title: e.deficit >= 0 ? "Deficit so far" : "Ahead on food", value: "\(abs(e.deficit).whole) kcal",
-                summary: deficitGoalText(e),
-                steps: [("Body at rest since midnight", "\(e.resting.whole) kcal"),
-                        (e.measured ? "Moving, from Apple Health" : "Moving, guessed from steps", "+ \(e.active.whole) kcal"),
-                        ("Digesting food", "+ \(e.digesting.whole) kcal"), ("Burned", "\(e.burned.whole) kcal"), ("Eaten", "− \(e.eaten.whole) kcal"),
-                        ("Your \(e.steps.whole) steps alone", "≈ \(e.stepKcal.whole) kcal"),
-                        ("Movement for the whole day", "\(e.moveGoal.whole) kcal"), ("Left to burn", "\(e.moveLeft.whole) kcal")],
-                note: "Your food target already counts on this movement, so burning more doesn't mean eating more. Watches can be off by 20% or more, which is why the weekly scale trend has the last word.")
+        let ahead = e.deficit < 0
+        return Insight(
+            title: "Burned vs eaten today", value: "\(abs(e.deficit).whole) kcal \(ahead ? "ahead" : "deficit")", summary: todo(e),
+            parts: [
+                .init(value: "\(e.burned.whole) kcal", name: "Burned", text: "All your body has used since midnight: staying alive, moving and digesting. It keeps rising, even while you sit.", tint: .brand),
+                .init(value: "\(e.eaten.whole) kcal", name: "Eaten", text: "The food you've logged today.", tint: .food),
+                .init(value: "\(abs(e.deficit).whole) kcal", name: ahead ? "Ahead on food" : "Deficit",
+                      text: ahead ? "You've eaten more than you've burned so far. That's normal early in the day, because your body keeps burning until midnight."
+                          : "Burned minus eaten. This is what makes you lose fat." + (e.deficitGoal > 0 ? " The plan is about \(e.deficitGoal.whole) kcal by midnight." : "")),
+                .init(value: "\(e.active.whole) of \(e.moveGoal.whole) kcal", name: "Movement", text: "Burned by moving only: steps, walks and workouts. Your \(e.steps.whole) steps alone are about \(e.stepKcal.whole) kcal.", tint: .brand),
+                e.moveLeft >= 10
+                    ? .init(value: "\(e.moveLeft.whole) kcal", name: "Still to move", text: "About \(steps(for: e.moveLeft).whole) steps or a \(walkMinutes(for: e.moveLeft).whole) min incline walk. One of them is enough.", tint: .brand)
+                    : .init(value: "Done", name: "Still to move", text: "You've moved enough for today.", tint: .brand),
+            ],
+            steps: [("Body at rest since midnight", "\(e.resting.whole) kcal"),
+                    (e.measured ? "Moving, from Apple Health" : "Moving, guessed from steps", "+ \(e.active.whole) kcal"),
+                    ("Digesting food", "+ \(e.digesting.whole) kcal"), ("Burned", "\(e.burned.whole) kcal"), ("Eaten", "− \(e.eaten.whole) kcal"),
+                    (ahead ? "Ahead on food" : "Deficit", "\(abs(e.deficit).whole) kcal")],
+            note: "Moving more doesn't mean you can eat more: your food target already counts on this movement. Watches can be off by 20% or more, so the weekly scale trend has the last word.")
     }
 
-    private func deficitGoalText(_ e: EnergyDay) -> String {
+    private func todo(_ e: EnergyDay) -> String {
         guard e.deficitGoal > 0 else { return "You're holding your weight, so burned and eaten should end up about equal by midnight." }
-        return "The plan is about \(e.deficitGoal.whole) kcal by midnight. Two things get you there: eat up to your target, and finish today's movement. Your body burns the rest by itself."
+        return "You have two jobs today: eat up to your target, and finish your movement. Your body burns the rest by itself."
     }
 }

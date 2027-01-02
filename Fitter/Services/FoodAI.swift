@@ -58,10 +58,17 @@ enum FoodAI {
     }
 
     static func estimate(_ photos: [Data], note: String) async throws -> FoodEstimate {
-        try parse(await send(JSONSerialization.data(withJSONObject: body(photos: photos, note: note))))
+        try parse(await send(JSONSerialization.data(withJSONObject: body(photos: photos, note: note)), for: .food))
     }
 
-    static func send(_ body: Data) async throws -> Data {
+    /// Every AI call goes through here, so every cost is counted, also of answers that turn out to be useless.
+    static func send(_ body: Data, for feature: Spending.Feature) async throws -> Data {
+        let answer = try await deliver(body)
+        await Spending.shared.add(feature, answer)
+        return answer
+    }
+
+    private static func deliver(_ body: Data) async throws -> Data {
         #if DEBUG
         if fake { try await Task.sleep(for: .seconds(0.4)); return try FakeAI.reply(to: body) }
         #endif
@@ -207,6 +214,7 @@ enum FakeAI {
         if ((format?["schema"] as? [String: Any])?["properties"] as? [String: Any])?["focus"] != nil { return try trainer() }
         if ((format?["schema"] as? [String: Any])?["properties"] as? [String: Any])?["points"] != nil { return try forecast() }
         let messages = sent?["messages"] as? [[String: Any]] ?? []
+        if sent?["tools"] != nil { return try coach(messages) }
         if ((format?["schema"] as? [String: Any])?["properties"] as? [String: Any])?["is_food"] != nil { return try plate(messages) }
         let again = messages.count > 1
         let photos = (messages.last?["content"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "image" }.count
@@ -218,6 +226,24 @@ enum FakeAI {
         {"name":"Spinach","grams":100,"kcal":25,"protein_g":3,"carbs_g":1,"fat_g":0},{"name":"Green beans","grams":100,"kcal":35,"protein_g":2,"carbs_g":5,"fat_g":0}]}
         """
         return try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": text]]])
+    }
+
+    /// Logs a lunch when it hears "I ate" or gets a photo, notes an allergy, and talks otherwise.
+    private static func coach(_ messages: [[String: Any]]) throws -> Data {
+        let content = messages.last?["content"] as? [[String: Any]] ?? [], words = (content.last?["text"] as? String ?? "").components(separatedBy: "\n\n").last ?? ""
+        func reply(_ stop: String, _ blocks: [[String: Any]]) throws -> Data { try JSONSerialization.data(withJSONObject: ["stop_reason": stop, "content": blocks]) }
+        if content.first?["type"] as? String == "tool_result" {
+            return try reply("end_turn", [["type": "text", "text": "Got it. I assumed a **palm** of chicken and no extra sauce. For dinner:\n- a palm of fish\n- two fists of vegetables"]])
+        }
+        let photo = content.contains { $0["type"] as? String == "image" }
+        if photo || words.contains("I ate") {
+            let item: [String: Any] = ["name": "Chicken salad", "grams": 350, "kcal": 420, "protein_g": 38, "carbs_g": 14, "fat_g": 22]
+            return try reply("tool_use", [["type": "tool_use", "id": "t\(messages.count)", "name": "log_food", "input": ["title": "Chicken salad", "when": "now", "items": [item], "hunger": "unknown", "photo": photo ? 1 : 0] as [String: Any]]])
+        }
+        if words.contains("allergic") {
+            return try reply("tool_use", [["type": "tool_use", "id": "t\(messages.count)", "name": "remember", "input": ["fact": "Allergic to peanuts"]]])
+        }
+        return try reply("end_turn", [["type": "text", "text": "You have about 1,255 kcal and 74 g of protein left today. Have the **shrimp stir-fry**: it fits, and it covers most of the protein.\n\nWhat time do you usually have dinner?"]])
     }
 
     /// One biscuit, or the whole pack of ten when nobody said otherwise.
