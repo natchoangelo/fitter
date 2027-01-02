@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import Fitter
 
 // Uses a made-up person, not real data.
@@ -83,10 +84,51 @@ struct EngineTests {
 
     @Test func mealIdeasHaveConsistentMacros() {
         for m in MealIdea.all {
-            for i in m.items {
+            for i in m.items.map(\.item) {
                 let fromMacros = i.protein * 4 + i.carbs * 4 + i.fat * 9
                 #expect(abs(fromMacros - i.kcal) <= max(25, i.kcal * 0.15), "\(m.name): \(i.name)")
             }
         }
+    }
+
+    @Test func recipesAreComplete() {
+        for m in MealIdea.all {
+            #expect(UIImage(named: m.photo) != nil, "\(m.name) has no photo")
+            #expect(m.minutes <= 15 && m.steps.count >= 2, "\(m.name)")
+            #expect(Set(m.items.map(\.name)).count == m.items.count, "\(m.name)")
+            // Every weight also has a measure without a scale.
+            for i in m.items where i.amount.hasSuffix(" g") || i.amount.hasSuffix(" ml") { #expect(i.hand != nil, "\(m.name): \(i.name)") }
+        }
+        for h in Hand.allCases { #expect(UIImage(named: h.photo) != nil, "\(h)") }
+    }
+
+    @Test func handMeasures() {
+        #expect(Hand.size("Cooked chicken", grams: 150) == "1½ palms")
+        #expect(Hand.size("Chicken breast, raw", grams: 135) == "1 palm")
+        #expect(Hand.size("Cooked rice", grams: 160) == "1 fist")
+        #expect(Hand.size("Rice", grams: 125) == "a bit under 1 fist")
+        #expect(Hand.size("Peanut butter", grams: 16) == "1 thumb", "Not butter, not nuts")
+        #expect(Hand.size("Cottage cheese", grams: 220) == "1 fist", "Not cheese")
+        #expect(Hand.size("Green beans", grams: 125) == "1 fist")
+        #expect(Hand.size("Almonds", grams: 30) == "½ handful")
+        #expect(Hand.size("Boiled potatoes", grams: 440) == "2 fists")
+        // A hand says nothing useful about these.
+        for name in ["Chicken soup", "Rice cakes", "Coconut milk", "Eggplant", "Chocolate", "Chicken with rice"] { #expect(Hand.size(name, grams: 150) == nil, "\(name)") }
+        #expect(Hand.size("Cooked rice", grams: 10) == nil)
+        #expect(Hand.size("Cooked rice", grams: 4000) == nil)
+    }
+
+    /// Published weights: portion guides for palm and thumb, USDA grams per cup for a fist.
+    @Test(arguments: [
+        ("Cooked chicken", 85.0...115), ("Tofu", 85...115), ("Cheddar", 14...15), ("Olive oil", 14...14), ("Cooked rice", 158...158), ("Cooked pasta", 140...140),
+        ("Cooked lentils", 198...198), ("Cooked spinach", 180...180), ("Cherry tomatoes", 149...149), ("Mango", 165...165), ("Blueberries", 145...148),
+        ("Yogurt", 227...245), ("Cottage cheese", 226...226), ("Baked potato", 220...220), ("Oats", 40...41),
+    ]) func handWeightsMatchPublishedOnes(name: String, grams: ClosedRange<Double>) throws {
+        let ours = try #require(Hand.food(name)).grams
+        #expect(ours >= grams.lowerBound * 0.9 && ours <= grams.upperBound * 1.1, "\(name): \(ours)")
+    }
+
+    @Test func everyFoodInTheGuideFindsItself() {
+        for f in Hand.foods { for w in f.words { #expect(Hand.food(w) == f, "\(w)") } }
     }
 }

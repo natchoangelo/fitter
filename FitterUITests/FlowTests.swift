@@ -132,14 +132,41 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(text(containing: "Test soup").waitForExistence(timeout: 4))
         XCTAssertTrue(text(containing: "1,216").exists, "895 + 321")
         app.swipeUp()
+        sleep(1); shot("ideas")
         tap(button("Peanut banana shake"))
-        shot("meal")
+        XCTAssertTrue(app.staticTexts["Method"].waitForExistence(timeout: 4))
+        XCTAssertTrue(text(containing: "1 thumb").exists, "15 g of peanut butter")
+        sleep(1); shot("meal")
         tap(app.buttons["I ate this"])
         app.swipeDown()
         XCTAssertTrue(text(containing: "1,671").waitForExistence(timeout: 4), "1,216 + 455")
         tap(app.buttons["Snap food"])
         XCTAssertTrue(app.buttons["Choose photos"].waitForExistence(timeout: 4))
         shot("snap")
+    }
+
+    func testRecipeAndHandGuide() {
+        launch(["-demo", "-tab", "1"])
+        XCTAssertTrue(app.buttons["Under 15 min"].waitForExistence(timeout: 6))
+        tap(app.buttons["Under 15 min"])
+        let salmon = button("Salmon and green beans")
+        tap(salmon)
+        XCTAssertTrue(text(containing: "min cook").waitForExistence(timeout: 4))
+        XCTAssertTrue(text(containing: "a bit over 1 palm").exists, "150 g of raw salmon")
+        sleep(1); shot("recipe")
+        app.swipeUp(); sleep(1); shot("recipe-2")
+        app.swipeDown()
+        // The Food tab behind the recipe has the same button.
+        let guides = app.buttons.matching(identifier: "Hand guide").allElementsBoundByIndex
+        guides.first { $0.isHittable }?.tap()
+        XCTAssertTrue(app.staticTexts["1½ palms"].waitForExistence(timeout: 4), "150 g of chicken")
+        sleep(1); shot("hands")
+        app.steppers.firstMatch.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(text(containing: "160 g").waitForExistence(timeout: 3))
+        app.swipeUp(); sleep(1); shot("hands-2")
+        tap(app.buttons["Done"])
+        tap(app.buttons["Close"])
+        XCTAssertTrue(salmon.waitForExistence(timeout: 4))
     }
 
     func testFoodChat() {
@@ -153,6 +180,7 @@ final class FlowTests: XCTestCase {
         tap(app.buttons["Send"])
         XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 6))
         sleep(1); shot("chat-estimate")
+        XCTAssertTrue(text(containing: "a bit under 1").exists, "Grams are also shown as hands")
         XCTAssertTrue(app.staticTexts["440"].isHittable, "The total is on screen")
         tap(app.buttons["Add"])
         XCTAssertTrue(text(containing: "In your diary").waitForExistence(timeout: 4))

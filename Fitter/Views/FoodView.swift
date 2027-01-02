@@ -15,13 +15,14 @@ struct FoodView: View {
     @State private var added: FoodEntry?
 
     enum Sheet: Identifiable {
-        case chat, photo, scan, manual, edit(FoodEntry), idea(MealIdea)
+        case chat, photo, scan, manual, hands, edit(FoodEntry), idea(MealIdea)
         var id: String {
             switch self {
             case .chat: "chat"
             case .photo: "photo"
             case .scan: "scan"
             case .manual: "manual"
+            case .hands: "hands"
             case .edit(let e): "edit\(e.persistentModelID.hashValue)"
             case .idea(let m): "idea\(m.name)"
             }
@@ -57,6 +58,7 @@ struct FoodView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Food")
+            .toolbar { Button("Hand guide", systemImage: "hand.raised.fill") { sheet = .hands } }
             // Left open overnight, the screen moves on to the new day.
             .onChange(of: coach.today) { old, new in if day == old { day = new } }
             .onChange(of: day) { chat = FoodChat(); added = nil }
@@ -67,6 +69,7 @@ struct FoodView: View {
                 case .photo: FoodPhotoSheet(date: stamp)
                 case .scan: ScanSheet(date: stamp) { sheet = .photo }
                 case .manual: FoodEditSheet(entry: nil, date: stamp)
+                case .hands: HandsView()
                 case .edit(let e): FoodEditSheet(entry: e, date: e.date)
                 case .idea(let m): MealSheet(meal: m, date: stamp)
                 }
@@ -211,15 +214,7 @@ struct FoodView: View {
             Picker("Kind", selection: $kind) { ForEach(MealIdea.Kind.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
             ForEach(MealIdea.all.filter { $0.kind == kind }) { m in
                 Button { sheet = .idea(m) } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: m.symbol).font(.title3).foregroundStyle(Color.food).frame(width: 44, height: 44).background(Color.food.opacity(0.14), in: .circle)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(m.name).font(.headline).foregroundStyle(Color.primary)
-                            Text("\(m.minutes) min · \(m.kcal.whole) kcal · \(m.protein.whole) g protein").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .card()
+                    MealCard(meal: m)
                 }
                 .buttonStyle(PressStyle())
             }
@@ -245,37 +240,6 @@ struct Thumb: View {
                 let edge = edge
                 image = await Task.detached { UIImage(data: data)?.scaled(maxEdge: edge) }.value
             }
-    }
-}
-
-struct MealSheet: View {
-    var meal: MealIdea
-    var date: Date
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            List {
-                Section { Text(meal.how) } header: { Text("\(meal.minutes) min") }
-                Section {
-                    ForEach(meal.items) { i in
-                        HStack { Text(i.name); Spacer(); Text("\(i.kcal.whole)").monospacedDigit().foregroundStyle(.secondary) }
-                    }
-                    HStack { Text("Total"); Spacer(); Text("\(meal.kcal.whole) kcal").monospacedDigit() }.bold()
-                } footer: {
-                    Text("Protein \(meal.protein.whole) g · Carbs \(meal.carbs.whole) g · Fat \(meal.fat.whole) g. Brands differ, so check the label once.")
-                }
-            }
-            .navigationTitle(meal.name).navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                Button {
-                    context.insert(FoodEntry(date: date, name: meal.name, kcal: meal.kcal, protein: meal.protein, carbs: meal.carbs, fat: meal.fat))
-                    dismiss()
-                } label: { Text("I ate this").bold().frame(maxWidth: .infinity).padding(.vertical, 8) }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).padding()
-            }
-        }
-        .presentationDetents([.medium, .large])
     }
 }
 
@@ -366,6 +330,7 @@ struct FoodRowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.item.name)
                 Text("\((row.item.kcal * row.ratio).whole) kcal").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                if let hand = Hand.size(row.item.name, grams: row.grams) { Text(hand).font(.footnote).foregroundStyle(Color.food) }
             }
             Spacer()
             if locked {
