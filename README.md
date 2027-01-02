@@ -32,7 +32,7 @@ Until this is on, the data exists only on the phone: deleting the app deletes it
 
 Press ⌘U in Xcode. Unit tests cover the maths, UI tests walk through the main flows with made-up data.
 
-To see the app with made-up data, add the launch argument `-demo` (nothing is saved). `-fakeai` gives canned AI replies without a key. `-gallery` shows every exercise figure.
+To see the app with made-up data, add the launch argument `-demo` (nothing is saved). `-fakeai` gives canned AI replies without a key. `-gallery` shows every exercise figure. `-demo` skips the opening animation, add `-splash` to see it.
 
 ## Where things are
 

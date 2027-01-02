@@ -5,6 +5,7 @@ import SwiftUI
 struct FitterApp: App {
     private let container: ModelContainer
     @State private var health: Health
+    @State private var splash = FitterApp.opening
 
     init() {
         #if DEBUG
@@ -23,12 +24,28 @@ struct FitterApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if CommandLine.arguments.contains("-gallery") { Gallery() } else { RootView().environment(health).tint(.brand) }
+            if CommandLine.arguments.contains("-gallery") { Gallery() } else { root }
             #else
-            RootView().environment(health).tint(.brand)
+            root
             #endif
         }
         .modelContainer(container)
+    }
+
+    private var root: some View {
+        ZStack {
+            RootView().environment(health).tint(.brand)
+            if splash { SplashView { splash = false } }
+        }
+    }
+
+    /// Only when the app starts, not when you come back to it. Made-up data skips it, unless you add `-splash`.
+    private static var opening: Bool {
+        #if DEBUG
+        !CommandLine.arguments.contains("-demo") || CommandLine.arguments.contains("-splash")
+        #else
+        true
+        #endif
     }
 }
 

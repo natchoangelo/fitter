@@ -107,7 +107,8 @@ final class FlowTests: XCTestCase {
     }
 
     func testNumbersExplainThemselves() {
-        launch(["-demo"])
+        launch(["-demo", "-splash"])
+        // The opening animation gets out of the way by itself.
         tap(text(containing: "kcal left"))
         XCTAssertTrue(app.staticTexts["Calories left today"].waitForExistence(timeout: 4))
         XCTAssertTrue(text(containing: "Cut for fat loss").exists)
