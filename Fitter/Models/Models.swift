@@ -16,6 +16,8 @@ import SwiftData
     var weekStart: Date?
     /// Seven plan ids after a swap, empty for rest.
     var weekPlan: [String] = []
+    /// Goes to F45 classes. True by default for data from before this was a question.
+    var f45: Bool = true
     /// The first body check has been shown.
     var checkupOffered: Bool = false
 

@@ -36,7 +36,7 @@ enum Trainer {
     private static let rules = """
     You are a fitness trainer inside a training app. The person asked for your honest view of their own progress photos. \
     They are a beginner who wants to get lean and trains 20 to 40 minutes a day in a small gym or at home. The app's plan \
-    is 2 full-body strength sessions, 2 F45 group classes and 2 days of incline walks a week. Say what they should work on more, from the photos and \
+    is full-body strength, incline walks and, if they go to them, F45 group classes, 6 days a week. Say what they should work on more, from the photos and \
     the numbers together.
 
     Look at proportions, where fat sits, which muscle groups are less developed than the others, left and right, and \
@@ -102,6 +102,7 @@ enum Trainer {
         let month = c.workouts.filter { $0.date > c.now.addingTimeInterval(-28 * 86400) }
         let walks = month.filter { $0.planID == Plan.walkID }.count
         let classes = month.filter { $0.planID == Plan.f45ID }.count
+        lines.append("Normal week: \(c.profile.f45 ? "2 strength sessions, 2 F45 classes, 2 walk days" : "3 strength sessions, 3 walk days")")
         lines.append("Last 4 weeks: \(month.count - walks - classes) strength sessions, \(classes) F45 classes, \(walks) walks")
         for e in Exercise.all { if let best = c.best(e.id) { lines.append("\(e.name): estimated one-rep max \(best.whole) kg") } }
         if let last, let a = last.advice { lines.append("Your last review, \(last.date.formatted(.iso8601.year().month().day())), said to work on: \(a.focus.map(\.area.rawValue).joined(separator: ", "))") }

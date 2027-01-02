@@ -37,6 +37,8 @@ final class FlowTests: XCTestCase {
         let start = app.buttons["Start"]
         XCTAssertTrue(start.waitForExistence(timeout: 6))
         XCTAssertFalse(start.isEnabled)
+        XCTAssertTrue(app.switches["I go to F45 classes"].isHittable && app.buttons["Brutal"].isHittable, "Seen before you start")
+        sleep(1); shot("setup-top")
         tap(app.textFields["Height"]); app.typeText("180")
         tap(app.textFields["Weight"]); app.typeText("95")
         XCTAssertTrue(text(containing: "You burn").waitForExistence(timeout: 3))

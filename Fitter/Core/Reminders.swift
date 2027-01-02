@@ -53,7 +53,7 @@ struct Reminder: Equatable {
                     guard let s = c.spots.spot, s.covers(day), s.plans.contains(spotPlan) else { return nil }
                     return Reminder(kind: k, date: at, text: lines(k, tone, it: "")[0] + " Your plan: " + spotPlan)
                 case .train:
-                    plan = c.weekDays.firstIndex(of: day).map { c.weekPlan[$0] } ?? Plan.week[(cal.component(.weekday, from: day) + 5) % 7]
+                    plan = c.weekDays.firstIndex(of: day).map { c.weekPlan[$0] } ?? c.normalWeek[(cal.component(.weekday, from: day) + 5) % 7]
                     if plan == nil || !c.done(day).isEmpty { return nil }
                 }
                 let all = lines(k, tone, it: Plan.noun(plan))

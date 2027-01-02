@@ -8,9 +8,11 @@ enum DayKind: String, CaseIterable, Identifiable {
 }
 
 extension Coach {
+    var normalWeek: [String?] { Plan.week(f45: profile.f45) }
+
     /// This week's plan, Monday first. Swaps last until Sunday, then the normal week is back.
     var weekPlan: [String?] {
-        guard let s = profile.weekStart, Calendar.current.isDate(s, inSameDayAs: weekDays[0]), profile.weekPlan.count == 7 else { return Plan.week }
+        guard let s = profile.weekStart, Calendar.current.isDate(s, inSameDayAs: weekDays[0]), profile.weekPlan.count == 7 else { return normalWeek }
         return profile.weekPlan.map { $0.isEmpty ? nil : $0 }
     }
 

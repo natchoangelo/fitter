@@ -9,6 +9,8 @@ struct OnboardingView: View {
     @State private var cm: Double?
     @State private var kg: Double?
     @State private var activity = Activity.light
+    @State private var f45 = false
+    @AppStorage("tone") private var tone = Tone.brutal
 
     private var adultBefore: Date { Calendar.current.date(byAdding: .year, value: -18, to: .now)! }
     private var valid: Bool { (120...230).contains(cm ?? 0) && (35...300).contains(kg ?? 0) }
@@ -16,6 +18,12 @@ struct OnboardingView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section { Toggle("I go to F45 classes", isOn: $f45) } footer: {
+                    Text(f45 ? "Your week: 2 strength, 2 F45, 2 walk days and a rest day." : "Your week: 3 strength, 3 walk days and a rest day.")
+                }
+                Section {
+                    Picker("Tone", selection: $tone) { ForEach(Tone.allCases) { Text($0.label).tag($0) } }.pickerStyle(.segmented)
+                } header: { Text("Motivation") } footer: { Text("A line at the top of Today. Brutal insults you and swears.") }
                 Section {
                     DatePicker("Born", selection: $born, in: ...adultBefore, displayedComponents: .date)
                     Picker("Sex", selection: $sex) { ForEach(Sex.allCases) { Text($0.label).tag($0) } }
@@ -54,7 +62,9 @@ struct OnboardingView: View {
     private func start() {
         guard let cm, let kg else { return }
         health.asking = true // the body check waits for Apple's sheet
-        context.insert(Profile(born: born, sex: sex, heightCm: cm, startKg: kg, activity: activity, pace: .steady))
+        let profile = Profile(born: born, sex: sex, heightCm: cm, startKg: kg, activity: activity, pace: .steady)
+        profile.f45 = f45
+        context.insert(profile)
         context.insert(WeighIn(date: .now, kg: kg))
         try? context.save()
         Task { await health.connect(context); health.asking = false }
@@ -90,6 +100,7 @@ struct SettingsView: View {
                     DatePicker("Born", selection: $profile.born, in: ...Date.now, displayedComponents: .date)
                     Picker("Sex", selection: $profile.sexRaw) { ForEach(Sex.allCases) { Text($0.label).tag($0.rawValue) } }
                     Stepper("Height \(profile.heightCm.short) cm", value: $profile.heightCm, in: 120...230)
+                    Toggle("I go to F45 classes", isOn: $profile.f45)
                     Picker("My days", selection: $profile.activityRaw) { ForEach(Activity.allCases) { Text($0.label).tag($0.rawValue) } }
                 }
                 Section {

@@ -38,7 +38,7 @@ enum CompanionAI {
     stores, and not passing moods. Forget notes that stop being true. When your notes are thin and it fits, end with one \
     short question about them. Never more than one, and not every time.
 
-    Training: the normal week is 2 short strength sessions, 2 F45 classes and 2 days with two short incline walks each, and the app works out the next weights. \
+    Training: the first message gives their normal week of short strength sessions, walk days with two short incline walks and, for some, F45 classes. The app works out the next weights. \
     Explain and adapt it, and use change_day to move days. Pain is not soreness: for pain, stop that exercise and offer \
     another one.
 

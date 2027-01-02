@@ -263,7 +263,7 @@ enum Plan {
     }
 
     /// Monday first.
-    static let week: [String?] = ["A", walkID, f45ID, walkID, f45ID, "B", nil]
+    static func week(f45: Bool) -> [String?] { f45 ? ["A", walkID, f45ID, walkID, f45ID, "B", nil] : ["A", walkID, "B", walkID, "C", walkID, nil] }
 
     static func name(_ id: String) -> String {
         id == walkID ? "Incline walk" : id == f45ID ? "F45" : strength.first { $0.id == id }?.name ?? "Workout"

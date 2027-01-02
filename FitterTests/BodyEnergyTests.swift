@@ -54,6 +54,15 @@ import Testing
         #expect((500...560).contains(e.active), "Counts as movement, without the resting part")
     }
 
+    @Test func theWeekFitsWhetherYouDoF45() {
+        let p = Profile(born: day(-15000), sex: .male, heightCm: 180, startKg: 90, activity: .light, pace: .steady)
+        #expect(p.f45 && coach(profile: p).weekPlan == ["A", "walk", "f45", "walk", "f45", "B", nil], "People from before the question keep their week")
+        p.f45 = false
+        let c = coach(profile: p)
+        #expect(c.weekPlan == ["A", "walk", "B", "walk", "C", "walk", nil])
+        #expect(c.challenges.first { $0.name == "Train" }?.why.contains("F45") == false)
+    }
+
     @Test func swapWithNobodyToTradeTakesTheOldestSession() {
         let p = Profile(born: day(-15000), sex: .male, heightCm: 180, startKg: 90, activity: .light, pace: .steady)
         p.weekStart = coach().weekDays[0]

@@ -110,7 +110,7 @@ struct Coach {
     /// A full week's goal, scaled to the days you have in your first week.
     func weekGoal(_ full: Int) -> Int { firstWeek ? max(1, Int((Double(full * budgetDays) / 7).rounded())) : full }
     /// Training days in the normal week from the day you started. 0 if you start on a Sunday.
-    var trainGoal: Int { (firstWeek ? Plan.week.suffix(budgetDays) : Plan.week[...]).filter { $0 != nil }.count }
+    var trainGoal: Int { (firstWeek ? normalWeek.suffix(budgetDays) : normalWeek[...]).filter { $0 != nil }.count }
     var weekBudget: Double { target * Double(budgetDays) }
     var weekEaten: Double { weekDays.reduce(0) { $0 + (kcalByDay[$1] ?? 0) } }
 
@@ -182,7 +182,7 @@ struct Coach {
         let protein5 = weekGoal(5), six = weekGoal(6)
         let all = [
             Challenge(name: "Train", symbol: "figure.strengthtraining.traditional", done: daysTrained, goal: trainGoal,
-                      why: "Days you trained. A full week is 2 strength days, 2 F45 classes and 2 walk days. Strength tells your body to keep muscle while fat goes.", full: 6),
+                      why: "Days you trained. A full week is \(profile.f45 ? "2 strength days, 2 F45 classes and 2 walk days" : "3 strength days and 3 walk days"). Strength tells your body to keep muscle while fat goes.", full: 6),
             Challenge(name: "Protein", symbol: "bolt.fill", done: past.filter { (proteinByDay[$0] ?? 0) >= protein * 0.9 }.count, goal: protein5,
                       why: "Reach 90% of your protein target on \(protein5) \(protein5 == 1 ? "day" : "days"). Protein keeps you full and protects muscle.", full: 5),
             Challenge(name: "Weigh in", symbol: "scalemass.fill", done: past.filter { d in weights.contains { $0.day == d } }.count, goal: six,
