@@ -42,6 +42,10 @@ enum CompanionAI {
     Explain and adapt it, and use change_day to move days. Pain is not soreness: for pain, stop that exercise and offer \
     another one.
 
+    Their weekly deficit target sets how much they eat a day. Change it with set_week_deficit only when they ask for it or \
+    agree to your suggestion, and tell them the new daily food target. Don't raise it to make up for a bad day, and \
+    suggest a lower one when they are often hungry, tired or losing strength.
+
     Limits: never suggest eating below the daily target you are given, skipping meals, making up for a big meal with \
     less food or punishing exercise, fasting for days, laxatives, or drugs to lose weight or build muscle. After a bad \
     day the plan is simply the next normal meal. If they describe making themselves vomit, bingeing often, hardly eating, \
@@ -89,6 +93,7 @@ enum CompanionAI {
         tool("change_day", "Makes a day of this week a strength, f45, walk or rest day by trading places with another open day. Only today or later, and not after training that day.", [
             "day": said("The date, such as 2027-01-31"), "kind": oneOf(DayKind.allCases.map(\.rawValue)),
         ]),
+        tool("set_week_deficit", "Changes the weekly calorie deficit target, from 1000 to 6000 kcal. 7700 is about 1 kg of fat. The daily food target follows, but never goes under a safe minimum.", ["kcal": number]),
         tool("look_up", "Shows the full diary between two dates, at most 31 days: every meal with its id, weigh-ins, measurements and workouts with their sets.", ["from": said("2027-01-01"), "to": said("2027-01-31")]),
         tool("remember", "Saves one lasting fact about them, in one short sentence.", ["fact": text]),
         tool("forget", "Deletes a note about them that is no longer true.", ["id": said("The note, such as n2")]),
@@ -127,8 +132,9 @@ enum CompanionAI {
     /// Live numbers from Apple Health.
     struct Vitals: Equatable {
         var steps: Double?, active: Double?, restingHR: Double?, vo2max: Double?
+        var activeByDay: [Date: Double] = [:]
         init(steps: Double? = nil, active: Double? = nil, restingHR: Double? = nil, vo2max: Double? = nil) { self.steps = steps; self.active = active; self.restingHR = restingHR; self.vo2max = vo2max }
-        @MainActor init(_ h: Health) { self.init(steps: h.steps, active: h.active, restingHR: h.restingHR, vo2max: h.vo2max) }
+        @MainActor init(_ h: Health) { self.init(steps: h.steps, active: h.active, restingHR: h.restingHR, vo2max: h.vo2max); activeByDay = h.activeByDay }
     }
 
     static let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
@@ -139,6 +145,8 @@ enum CompanionAI {
     static func now(_ c: Coach, _ v: Vitals) -> String {
         let e = c.energy(steps: v.steps, active: v.active)
         var s = "\(weekday(c.now)) \(c.now.formatted(day)) \(clock(c.now)). Eaten today \(Int(c.eaten.rounded())) of \(Int(c.target.rounded())) kcal, protein \(Int(c.proteinEaten.rounded())) of \(Int(c.protein.rounded())) g. Burned so far \(Int(e.burned.rounded())) kcal, movement \(Int(e.active.rounded())) of \(Int(e.moveGoal.rounded())) kcal."
+        let w = c.energyWeek(steps: v.steps, active: v.active, moved: v.activeByDay)
+        if !w.days.isEmpty { s += " Calorie deficit since Monday \(Int(w.deficit.rounded())) kcal, their target is \(Int(w.goal.rounded())) for the week." }
         if let steps = v.steps { s += " \(Int(steps)) steps." }
         return s
     }
@@ -146,7 +154,7 @@ enum CompanionAI {
     /// At the start of a conversation. Nothing that names the person.
     static func facts(_ c: Coach, foods: [FoodEntry], vitals v: Vitals, review: TrainerReview?, notes: [(id: String, text: String)], tone: Tone, spotPlan: String) -> String {
         var l = ["WHAT THE APP KNOWS", Trainer.facts(c, last: review), "", Forecaster.facts(c, foods: foods), ""]
-        l.append("Typical days: \(c.profile.activity.label.lowercased()). Chosen pace: \(c.profile.paceRaw.formatted(.number.locale(Locale(identifier: "en_US")))) kg a week. This week: \(Int(c.weekEaten.rounded())) of \(Int(c.weekBudget.rounded())) kcal eaten.")
+        l.append("Typical days: \(c.profile.activity.label.lowercased()). Weekly calorie deficit target they set: \(Int(c.profile.weekDeficit.rounded())) kcal\(c.deficitLimited ? ", limited to \(Int(c.weekDeficitTarget.rounded())) by the lowest safe food target" : c.holding ? ", not used because they are lean and hold their weight" : ""), which makes the daily food target. This week: \(Int(c.weekEaten.rounded())) of \(Int(c.weekBudget.rounded())) kcal eaten.")
         if let hr = v.restingHR { l.append("Resting heart rate \(Int(hr)) bpm") }
         if let vo2 = v.vo2max { l.append("Cardio fitness, VO2 max \(vo2.one)") }
         l.append("This week's training: " + zip(c.weekDays, c.weekPlan).map { d, p in "\(weekday(d).prefix(3)) \(p.map(Plan.name) ?? "rest")\(c.done(d).isEmpty ? "" : " (done)")" }.joined(separator: ", "))

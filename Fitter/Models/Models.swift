@@ -30,6 +30,11 @@ import SwiftData
 
     var sex: Sex { Sex(rawValue: sexRaw) ?? .male }
     var activity: Activity { Activity(rawValue: activityRaw) ?? .light }
+    /// The pace as calories: how much more to burn than eat in a week.
+    var weekDeficit: Double {
+        get { paceRaw * Engine.kcalPerKg }
+        set { paceRaw = min(max(newValue, Engine.weekDeficits.lowerBound), Engine.weekDeficits.upperBound) / Engine.kcalPerKg }
+    }
     var pace: Pace { Pace(rawValue: paceRaw) ?? .steady }
 }
 

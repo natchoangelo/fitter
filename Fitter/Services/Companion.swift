@@ -318,6 +318,14 @@ import UIKit
             did("calendar", say(i), detail) { (p.weekStart, p.weekPlan) = old }
             return "Changed. \(say(i)). \(new.with.map { "In return " + say($0) } ?? "")"
 
+        case "set_week_deficit":
+            let kcal = try number("kcal", Engine.weekDeficits), p = coach().profile, old = p.paceRaw, before = p.weekDeficit
+            guard !coach().holding else { throw Problem("They are lean, so the plan holds their weight and has no deficit.") }
+            p.weekDeficit = kcal
+            let c = coach()
+            did("target", "\(kcal.whole) kcal a week", "Deficit target, was \(before.whole). Food is now \(c.target.whole) kcal a day") { p.paceRaw = old }
+            return "Changed. The daily food target is now \(Int(c.target.rounded())) kcal." + (c.deficitLimited ? " That is the lowest safe amount, so the real weekly deficit target is \(Int(c.weekDeficitTarget.rounded())) kcal. Tell them." : "")
+
         case "look_up":
             guard let from = Self.day(input["from"] as? String ?? ""), let to = Self.day(input["to"] as? String ?? ""), from <= to else { throw Problem("from and to must be dates like 2027-01-31, from first.") }
             return lookUp(from, to)

@@ -48,12 +48,15 @@ enum Engine {
         10 * kg + 6.25 * cm - 5 * Double(age) + (sex == .male ? 5 : -161)
     }
 
+    /// Burned minus eaten in a week that you can aim for. The top is about 0.8 kg of fat.
+    static let weekDeficits = 1000.0...6000.0
+
     static func calorieFloor(_ sex: Sex) -> Double { sex == .male ? 1700 : 1400 }
 
-    /// Daily calories for a weekly loss, rounded to 50 and never under a safe floor.
+    /// Daily calories for a weekly loss, rounded to 10 and never under a safe floor.
     static func calorieTarget(burn: Double, kgPerWeek: Double, sex: Sex) -> Double {
         let raw = burn - kgPerWeek * kcalPerKg / 7
-        return max((raw / 50).rounded() * 50, calorieFloor(sex))
+        return max((raw / 10).rounded() * 10, calorieFloor(sex))
     }
 
     static func kgPerWeek(burn: Double, intake: Double) -> Double {

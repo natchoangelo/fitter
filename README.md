@@ -2,7 +2,7 @@
 
 An iPhone app for getting lean: calories, weight, photos, measurements and simple training. Tap any number to see the maths behind it.
 
-- **Today**: calories left, burned vs eaten live from Apple Watch, weight trend, an AI forecast from your habits, today's session, challenges, longevity markers
+- **Today**: calories left, burned vs eaten live from Apple Watch, the week's deficit day by day, weight trend, an AI forecast from your habits, today's session, challenges, longevity markers
 - **Food**: tell the chat what you ate, or send up to 4 photos with a few words ("1 of the 10 in the pack"), for an AI estimate. Correct it, save it. Scan a barcode, log a usual meal again with one tap, or enter it by hand. Plus 15 simple recipes with photos, times and steps, and a hand guide that turns grams into palms, fists and thumbs
 - **Coach**: a chat with your own AI trainer and nutritionist. It knows your numbers and habits, remembers what you tell it, looks at photos, and logs food, weight, measurements and workouts or moves training days for you, each with an Undo
 - **Weak spots**: one tap says how hungry you were. After 14 full days it shows when you tend to go over, what keeps you full, and warns you before the next risky moment. Worked out on the phone

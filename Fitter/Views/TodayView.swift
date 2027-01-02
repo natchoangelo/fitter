@@ -21,6 +21,7 @@ struct TodayView: View {
                     HungerAsk(now: coach.now)
                     if coach.riskyToday { WeakSpotCard(coach: coach) }
                     fuel
+                    WeekDeficitCard(coach: coach)
                     EnergyCard(coach: coach)
                     weight
                     ForecastCard(coach: coach)
@@ -45,7 +46,7 @@ struct TodayView: View {
             .navigationTitle("Today")
             .toolbar { Button("Settings", systemImage: "gearshape") { settings = true } }
             .sheet(isPresented: $weighing) { WeighInSheet(start: coach.weights.last?.value ?? coach.kg) }
-            .sheet(isPresented: $settings) { SettingsView(profile: coach.profile) }
+            .sheet(isPresented: $settings) { SettingsView(profile: coach.profile, coach: coach) }
             .sheet(item: $badge) { b in
                 InsightSheet(insight: Insight(title: b.earned ? "Badge earned" : "Badge to earn", value: b.name, summary: b.how))
             }

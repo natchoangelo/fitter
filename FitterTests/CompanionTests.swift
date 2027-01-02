@@ -119,6 +119,15 @@ import UIKit
         #expect(chat.coach().daysTrained == 1)
     }
 
+    @Test func changesTheWeeklyDeficitAndBack() throws {
+        let p = chat.coach().profile, old = p.paceRaw
+        let said = try chat.run("set_week_deficit", ["kcal": 3000])
+        #expect(abs(p.weekDeficit - 3000) < 0.01 && said.contains("\(Int(chat.coach().target)) kcal"))
+        #expect(throws: Companion.Problem.self) { try chat.run("set_week_deficit", ["kcal": 9000]) }
+        for m in chat.messages.reversed() { chat.undo(m) }
+        #expect(p.paceRaw == old)
+    }
+
     @Test func movesADayAndBack() throws {
         let c = chat.coach(), i = c.weekDays.firstIndex(of: c.today)!, before = c.weekPlan
         let kind: DayKind = DayKind(before[i]) == .rest ? .walk : .rest

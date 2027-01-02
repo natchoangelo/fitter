@@ -95,6 +95,51 @@ import Testing
         #expect((20...60).contains(c.walkMinutes(for: 300)))
     }
 
+    @Test func weekAddsUpTheDaysThatCount() {
+        // Tuesday noon. Monday is full, today has lunch.
+        let foods = [FoodEntry(date: day(-20), name: "Start", kcal: 2000, protein: 90), FoodEntry(date: day(-1), name: "All day", kcal: 2000, protein: 90), FoodEntry(date: now, name: "Lunch", kcal: 700, protein: 40)]
+        let c = coach(foods: foods), monday = c.weekDays[0]
+        let w = c.energyWeek(steps: nil, active: 300, moved: [monday: 600])
+        #expect(w.days.count == 2 && w.skipped == 0 && w.days.allSatisfy(\.measured))
+        #expect(abs(w.days[0].burned - (c.resting + 600 + 200)) < 0.01)
+        #expect(abs(w.days[1].deficit - c.energy(steps: nil, active: 300).deficit) < 0.01, "Same as the card for today")
+        #expect(abs(w.deficit - w.days[0].deficit - w.days[1].deficit) < 0.01)
+        #expect(abs(w.goal - c.profile.weekDeficit) < 0.01 && abs((c.burn - c.target) * 7 - w.goal) <= 35, "Eating to target gets you there")
+        // No Watch: an average day.
+        let plain = c.energyWeek(steps: nil, active: nil, moved: [monday: 30])
+        #expect(!plain.days[0].measured && plain.days[0].burned == c.burn)
+    }
+
+    @Test func yourWeeklyTargetSetsTheFood() {
+        let p = Profile(born: day(-15000), sex: .male, heightCm: 180, startKg: 90, activity: .light, pace: .steady)
+        let steady = coach(profile: p).target
+        p.weekDeficit = 2000
+        let easy = coach(profile: p)
+        #expect(abs(easy.weekDeficitTarget - 2000) < 0.01 && easy.target > steady + 250)
+        p.weekDeficit = 99999
+        #expect(abs(p.weekDeficit - 6000) < 0.01)
+        // A small woman can't have that: food stops at the minimum and the target follows.
+        let small = Profile(born: day(-15000), sex: .female, heightCm: 160, startKg: 90, activity: .low, pace: .steady)
+        small.weekDeficit = 6000
+        let c = coach(profile: small)
+        #expect(c.deficitLimited && c.target == 1400)
+        #expect(abs(c.weekDeficitTarget - (c.burn - 1400) * 7) < 0.01)
+    }
+
+    @Test func weekLeavesOutHalfLoggedDays() {
+        let start = FoodEntry(date: day(-20), name: "Start", kcal: 2000, protein: 90)
+        let c = coach(foods: [start, FoodEntry(date: day(-1), name: "Coffee", kcal: 100, protein: 1)])
+        let w = c.energyWeek(steps: 3000, active: 300, moved: [:])
+        #expect(w.days.isEmpty && w.skipped == 1 && w.deficit == 0, "Nothing logged today either")
+        #expect(!c.weekDeficitInsight(w).summary.isEmpty)
+        // You started today: Monday isn't missing, it just doesn't count.
+        let p = Profile(born: day(-15000), sex: .male, heightCm: 180, startKg: 90, activity: .light, pace: .steady)
+        p.created = now
+        let new = coach(foods: [FoodEntry(date: now, name: "Lunch", kcal: 700, protein: 40)], profile: p).energyWeek(steps: nil, active: nil, moved: [:])
+        #expect(new.days.count == 1 && new.skipped == 0)
+        #expect(abs(new.goal - new.dayGoal * 6) < 0.01)
+    }
+
     // MARK: Body
 
     private func measured(_ d: Int, waist: Double?, neck: Double? = nil) -> Fitter.Measurement {

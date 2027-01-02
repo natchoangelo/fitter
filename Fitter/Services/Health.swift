@@ -7,6 +7,8 @@ import SwiftData
     var steps: Double?
     /// Calories from moving today. Needs an Apple Watch to be any good.
     var active: Double?
+    /// The same for each day of the last week, by its midnight.
+    var activeByDay: [Date: Double] = [:]
     /// There is something Apple Health hasn't asked you about yet.
     var canAsk = false
     /// Apple's permission sheet is up.
@@ -36,7 +38,10 @@ import SwiftData
 
     init(demo: Bool = false) {
         self.demo = demo
-        if demo { steps = 7420; active = 412; restingHR = 66; vo2max = 36.4 }
+        if demo { steps = 7420; active = 412; restingHR = 66; vo2max = 36.4
+            let today = Calendar.current.startOfDay(for: .now)
+            for (n, kcal) in [520.0, 610, 340, 580, 470, 690].enumerated() { activeByDay[Calendar.current.date(byAdding: .day, value: -n - 1, to: today)!] = kcal }
+        }
     }
 
     var available: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -61,6 +66,7 @@ import SwiftData
         guard asked else { return }
         steps = await today(.stepCount, .count())
         active = await today(.activeEnergyBurned, .kilocalorie())
+        activeByDay = await week(.activeEnergyBurned, .kilocalorie())
         restingHR = await samples(.restingHeartRate, days: 30).last?.quantity.doubleValue(for: Self.bpm)
         vo2max = await samples(.vo2Max, days: 180).last?.quantity.doubleValue(for: Self.vo2)
         await importWeights(context)
@@ -73,6 +79,15 @@ import SwiftData
             predicate: .quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: start, end: nil)),
             options: .cumulativeSum)
         return try? await q.result(for: store)?.sumQuantity()?.doubleValue(for: unit)
+    }
+
+    private func week(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit) async -> [Date: Double] {
+        let cal = Calendar.current, today = cal.startOfDay(for: .now), start = cal.date(byAdding: .day, value: -7, to: today)!
+        let q = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: start, end: nil)),
+            options: .cumulativeSum, anchorDate: today, intervalComponents: DateComponents(day: 1))
+        guard let found = try? await q.result(for: store) else { return [:] }
+        return found.statistics().reduce(into: [:]) { $0[cal.startOfDay(for: $1.startDate)] = $1.sumQuantity()?.doubleValue(for: unit) }
     }
 
     private func samples(_ id: HKQuantityTypeIdentifier, days: Int) async -> [HKQuantitySample] {

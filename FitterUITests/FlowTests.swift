@@ -475,6 +475,17 @@ final class FlowTests: XCTestCase {
         sleep(1); shot("energy-why"); app.swipeUp(); sleep(1); shot("energy-why-2")
     }
 
+    func testWeekDeficit() {
+        launch(["-demo"])
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'this week' AND label CONTAINS 'of fat'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 6))
+        for _ in 0..<4 where !card.isHittable || card.frame.maxY > app.tabBars.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+        sleep(1); shot("week-deficit")
+        card.tap()
+        XCTAssertTrue(text(containing: "Your target").waitForExistence(timeout: 4))
+        sleep(1); shot("week-deficit-why"); app.swipeUp(); sleep(1); shot("week-deficit-why-2")
+    }
+
     func testWalkSession() {
         launch(["-demo", "-tab", "3"])
         tap(button("Tuesday"))
@@ -607,6 +618,10 @@ final class FlowTests: XCTestCase {
         tap(app.buttons["Settings"])
         tap(app.buttons["Fast"])
         XCTAssertTrue(text(containing: "0.75 kg a week").waitForExistence(timeout: 3))
+        tap(app.buttons["weekDeficit-Decrement"])
+        XCTAssertTrue(text(containing: "5,750 kcal").waitForExistence(timeout: 3))
+        for _ in 0..<5 { app.buttons["weekDeficit-Decrement"].tap() }
+        XCTAssertTrue(text(containing: "4,500 kcal").waitForExistence(timeout: 3))
         shot("settings")
         let costs = button("AI costs")
         for _ in 0..<4 where !costs.isHittable { app.swipeUp() }

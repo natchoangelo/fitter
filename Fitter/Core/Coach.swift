@@ -12,6 +12,8 @@ struct Coach {
     let measuredBurn: Double?
     let burn: Double
     let target: Double
+    /// Lean enough, so the plan keeps your weight where it is.
+    let holding: Bool
     let protein: Double
     /// Burned minus eaten over all full days, in kcal.
     let banked: Double
@@ -52,6 +54,7 @@ struct Coach {
         burn = measuredBurn ?? formulaBurn
         // Stop cutting once weight is well inside the healthy range.
         let lean = Engine.bmi(kg: planKg, cm: profile.heightCm) < 21
+        holding = lean
         target = lean ? (burn / 50).rounded() * 50 : Engine.calorieTarget(burn: burn, kgPerWeek: profile.paceRaw, sex: profile.sex)
         // Uses the formula and never the measured burn: that one comes from the scale, so paper and scale would always agree.
         var saved = 0.0, next = 0, dayKg = trend.first?.value ?? profile.startKg
@@ -82,6 +85,13 @@ struct Coach {
     var eaten: Double { kcalByDay[today] ?? 0 }
     var left: Double { target - eaten }
     var proteinEaten: Double { proteinByDay[today] ?? 0 }
+    /// The food target can't go as low as your weekly deficit target asks for.
+    var deficitLimited: Bool { burn - profile.weekDeficit / 7 < Engine.calorieFloor(profile.sex) - 5 }
+    /// Your target for a full week, or what's possible without eating too little. 0 when there's nothing left to lose.
+    var weekDeficitTarget: Double {
+        if holding { return 0 }
+        return deficitLimited ? max(0, (burn - target) * 7) : profile.weekDeficit
+    }
     var kgPerWeek: Double { Engine.kgPerWeek(burn: burn, intake: target) }
     var todayKg: Double? { weights.last { $0.day == today }?.value }
 

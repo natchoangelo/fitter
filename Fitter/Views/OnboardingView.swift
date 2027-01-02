@@ -63,6 +63,7 @@ struct OnboardingView: View {
 
 struct SettingsView: View {
     @Bindable var profile: Profile
+    var coach: Coach
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(Health.self) private var health
@@ -77,8 +78,9 @@ struct SettingsView: View {
             Form {
                 Section {
                     Picker("Pace", selection: $profile.paceRaw) { ForEach(Pace.allCases) { Text($0.label).tag($0.rawValue) } }.pickerStyle(.segmented)
-                } header: { Text("Pace") } footer: {
-                    Text("About \(profile.paceRaw.formatted()) kg a week, a cut of \((profile.paceRaw * 1100).whole) kcal a day. Calories never go under \(Engine.calorieFloor(profile.sex).whole).")
+                    Stepper("\(profile.weekDeficit.whole) kcal") { step(1) } onDecrement: { step(-1) }.monospacedDigit().accessibilityIdentifier("weekDeficit")
+                } header: { Text("Weekly deficit target") } footer: {
+                    Text(deficitText)
                 }
                 Section {
                     Picker("Tone", selection: $tone) { ForEach(Tone.allCases) { Text($0.label).tag($0) } }.pickerStyle(.segmented)
@@ -118,6 +120,19 @@ struct SettingsView: View {
 }
 
 private extension SettingsView {
+    /// To the next multiple of 250.
+    func step(_ way: Double) {
+        let now = profile.weekDeficit / 250
+        profile.weekDeficit = (way > 0 ? (now + 0.001).rounded(.down) + 1 : (now - 0.001).rounded(.up) - 1) * 250
+    }
+
+    var deficitText: String {
+        if coach.holding { return "You're lean enough, so the plan now holds your weight. This target isn't used." }
+        let food = "Your food target is \(coach.target.whole) kcal a day."
+        if coach.deficitLimited { return "That's too much for you: it would mean eating under \(Engine.calorieFloor(profile.sex).whole) kcal a day. " + food + " The week's target is \(coach.weekDeficitTarget.whole) kcal." }
+        return "Burn this much more than you eat. About \(profile.paceRaw.two) kg a week. " + food
+    }
+
     var healthText: String {
         let change = "To change what Fitter can read, open Health, tap your picture, then Apps, then Fitter."
         switch health.link {

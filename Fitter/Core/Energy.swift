@@ -76,3 +76,47 @@ extension Coach {
         return (kcal / net).rounded(.up)
     }
 }
+
+/// Burned minus eaten, added up since Monday.
+struct EnergyWeek: Equatable {
+    struct Day: Equatable {
+        var date: Date
+        var burned: Double
+        var eaten: Double
+        /// From Apple Health or today's live numbers. Otherwise it's your average day.
+        var measured: Bool
+        var deficit: Double { burned - eaten }
+    }
+    /// Only days with enough food logged, so a forgotten dinner doesn't look like a great day.
+    var days: [Day]
+    /// Finished days that were left out for that reason.
+    var skipped: Int
+    /// Your target for each day, and for the whole week.
+    var dayGoal: Double
+    var goal: Double
+    var burned: Double { days.reduce(0) { $0 + $1.burned } }
+    var eaten: Double { days.reduce(0) { $0 + $1.eaten } }
+    var deficit: Double { burned - eaten }
+    var fatKg: Double { deficit / Engine.kcalPerKg }
+}
+
+extension Coach {
+    /// `moved` is the active energy of each day from Apple Health. Today counts as it stands now, once you've logged food.
+    func energyWeek(steps: Double?, active: Double?, moved: [Date: Double]) -> EnergyWeek {
+        let live = energy(steps: steps, active: active)
+        var out: [EnergyWeek.Day] = [], skipped = 0
+        for d in weekDays where d >= startDay && d <= today {
+            let eaten = kcalByDay[d] ?? 0
+            if d == today {
+                if eaten > 0 { out.append(.init(date: d, burned: live.burned, eaten: eaten, measured: true)) }
+                continue
+            }
+            guard fullDays[d] != nil else { skipped += 1; continue }
+            let trained = done(d).reduce(0) { $0 + max(0, kcal($1) - Engine.sittingKcal(kg: kg, minutes: $1.seconds / 60)) }
+            // A Watch that stayed on the charger counts next to nothing. Your average day is a better guess then.
+            let move = moved[d] ?? 0, worn = move >= 100 && move > trained * 0.6
+            out.append(.init(date: d, burned: worn ? resting + move + eaten * Engine.digestion : burn, eaten: eaten, measured: worn))
+        }
+        return EnergyWeek(days: out, skipped: skipped, dayGoal: weekDeficitTarget / 7, goal: weekDeficitTarget / 7 * Double(budgetDays))
+    }
+}
