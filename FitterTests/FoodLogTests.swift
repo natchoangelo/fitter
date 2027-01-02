@@ -99,8 +99,8 @@ struct FoodFactsTests {
     }
 
     @Test func toneIsRespected() {
-        for k in ReminderPrefs.Kind.allCases { for t in Tone.allCases { #expect(!Reminder.lines(k, t, walk: true).isEmpty) } }
-        let calm = ReminderPrefs.Kind.allCases.flatMap { Reminder.lines($0, .off, walk: false) + Reminder.lines($0, .firm, walk: false) }.joined().lowercased()
+        for k in ReminderPrefs.Kind.allCases { for t in Tone.allCases { #expect(!Reminder.lines(k, t, it: "walk").isEmpty) } }
+        let calm = ReminderPrefs.Kind.allCases.flatMap { Reminder.lines($0, .off, it: "workout") + Reminder.lines($0, .firm, it: "workout") }.joined().lowercased()
         for w in ["damn", "ass.", "bastard", "shit"] { #expect(!calm.contains(w)) }
     }
 }

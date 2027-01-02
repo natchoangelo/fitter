@@ -132,7 +132,7 @@ struct TodayView: View {
         let done = coach.done(coach.now)
         Button { tab = 3 } label: {
             HStack(spacing: 14) {
-                Image(systemName: done.isEmpty ? (coach.plannedToday == Plan.walkID ? "figure.walk.treadmill" : coach.plannedToday == nil ? "bed.double.fill" : "dumbbell.fill") : "checkmark.circle.fill")
+                Image(systemName: done.isEmpty || coach.halfway(coach.today) ? (coach.plannedToday.map(Plan.symbol) ?? "bed.double.fill") : "checkmark.circle.fill")
                     .font(.title2).foregroundStyle(.tint).frame(width: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(done.first.map { Plan.name($0.planID) } ?? coach.plannedToday.map(Plan.name) ?? "Rest day").font(.headline).foregroundStyle(Color.primary)
@@ -147,9 +147,11 @@ struct TodayView: View {
     }
 
     private func subtitle(_ done: [WorkoutLog]) -> String {
+        if coach.halfway(coach.today) { return "\(done.count) of \(Plan.walksADay) walks done" }
         if let d = done.first { return "Done, \(Int((d.seconds / 60).rounded())) min" }
         guard let id = coach.plannedToday else { return "Muscle grows while you rest" }
-        if id == Plan.walkID { return "\(coach.walkLevel.minutes.whole) min at \(coach.walkLevel.incline.short)%" }
+        if id == Plan.walkID { return "\(Plan.walksADay) × \(coach.walkLevel.minutes.whole) min at \(coach.walkLevel.incline.short)%" }
+        if id == Plan.f45ID { return "\(Plan.f45Minutes.whole) min, about \(Engine.f45Kcal(kg: coach.kg, minutes: Plan.f45Minutes).whole) kcal" }
         return "About \(Plan.minutes(Plan.strength.first { $0.id == id }.map { Plan.exercises($0, home: false, focus: coach.focus) } ?? [])) min"
     }
 

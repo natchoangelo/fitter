@@ -51,26 +51,25 @@ struct Reminder: Equatable {
                 case .dinner: if n == 0, let last = c.lastFood, last >= day.addingTimeInterval(17 * 3600) { return nil }
                 case .spot:
                     guard let s = c.spots.spot, s.covers(day), s.plans.contains(spotPlan) else { return nil }
-                    return Reminder(kind: k, date: at, text: lines(k, tone, walk: false)[0] + " Your plan: " + spotPlan)
+                    return Reminder(kind: k, date: at, text: lines(k, tone, it: "")[0] + " Your plan: " + spotPlan)
                 case .train:
                     plan = c.weekDays.firstIndex(of: day).map { c.weekPlan[$0] } ?? Plan.week[(cal.component(.weekday, from: day) + 5) % 7]
                     if plan == nil || !c.done(day).isEmpty { return nil }
                 }
-                let all = lines(k, tone, walk: plan == Plan.walkID)
+                let all = lines(k, tone, it: Plan.noun(plan))
                 return Reminder(kind: k, date: at, text: all[(cal.ordinality(of: .day, in: .era, for: day) ?? 0) % all.count])
             }
         }
     }
 
     /// About doing the thing, never about eating less.
-    static func lines(_ k: ReminderPrefs.Kind, _ tone: Tone, walk: Bool) -> [String] {
-        let it = walk ? "walk" : "workout"
+    static func lines(_ k: ReminderPrefs.Kind, _ tone: Tone, it: String) -> [String] {
         switch (k, tone) {
         case (.weigh, .brutal): return ["Get on the damn scale.", "The scale won't bite. Get on it, coward.", "10 seconds on the scale. Even you can manage that.", "Scale. Now. Before breakfast."]
         case (.weigh, .firm): return ["Time to weigh in. Before breakfast is best.", "One more point for your trend line."]
         case (.weigh, .off): return ["Time to weigh in."]
         case (.train, .brutal): return ["Get off your ass. Your \(it) is waiting.", "No \(it) yet, you lazy bastard. Shoes on.", "Stop bullshitting. Go do the \(it).", "One \(it). Less whining. Go."]
-        case (.train, .firm): return ["Your \(it) is waiting. 20 minutes is enough.", "The day isn't over. Time for your \(it)."]
+        case (.train, .firm): return ["Your \(it) is waiting. You'll feel better after it.", "The day isn't over. Time for your \(it)."]
         case (.train, .off): return ["Today's \(it) is still open."]
         case (.dinner, .brutal): return ["What did you eat? Be honest, you sneaky bastard.", "Log your damn dinner.", "If you ate it, log it. All of it.", "Dinner doesn't count itself. Log it."]
         case (.dinner, .firm): return ["Log your dinner while you still remember it.", "One minute to finish today's food log."]

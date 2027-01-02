@@ -6,8 +6,8 @@ An iPhone app for getting lean: calories, weight, photos, measurements and simpl
 - **Food**: tell the chat what you ate, or send up to 4 photos with a few words ("1 of the 10 in the pack"), for an AI estimate. Correct it, save it. Scan a barcode, log a usual meal again with one tap, or enter it by hand. Plus 15 simple recipes with photos, times and steps, and a hand guide that turns grams into palms, fists and thumbs
 - **Coach**: a chat with your own AI trainer and nutritionist. It knows your numbers and habits, remembers what you tell it, looks at photos, and logs food, weight, measurements and workouts or moves training days for you, each with an Undo
 - **Weak spots**: one tap says how hungry you were. After 14 full days it shows when you tend to go over, what keeps you full, and warns you before the next risky moment. Worked out on the phone
-- **Body**: weight chart, progress photos and videos, comparison slider, a guided body check with scale and tape (body fat, fat and lean kilos, 10 measurements), and an AI trainer that looks at your photos and says what to work on
-- **Train**: 3 strength sessions and 3 incline walks a week, gym or home, with animated demos. Swap any day between strength, walk and rest. Every workout is kept in a log
+- **Body**: weight chart, any number of progress photos and videos per day that you can save to Photos, comparison slider, a guided body check with scale and tape (body fat, fat and lean kilos, 10 measurements), and an AI trainer that looks at your photos and says what to work on
+- **Train**: 2 strength sessions, 2 F45 classes and 2 days of short incline walks a week, gym or home, with animated demos. Swap any day between strength, F45, walk and rest. F45 sessions are logged with an average calorie burn for your weight, or the number from your Watch. Every workout is kept in a log
 
 Built with SwiftUI, SwiftData and HealthKit. Needs Xcode 26 and iOS 18 or later. No other dependencies.
 

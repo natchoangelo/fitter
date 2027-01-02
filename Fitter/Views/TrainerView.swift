@@ -41,7 +41,7 @@ struct TrainerView: View {
         }
         .sheet(item: $detail) { ExerciseSheet(exercise: $0, coach: coach) }
         .sheet(isPresented: $keySheet, onDismiss: { hasKey = FoodAI.hasKey }) { AIKeyView() }
-        .onAppear { if picked.isEmpty, let first = shots.first { picked = [first.persistentModelID] } }
+        .onAppear { if picked.isEmpty, let first = ShotDay.group(shots).first?.primary ?? shots.first { picked = [first.persistentModelID] } }
         .onDisappear { work?.cancel() }
     }
 

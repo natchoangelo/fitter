@@ -38,7 +38,7 @@ enum CompanionAI {
     stores, and not passing moods. Forget notes that stop being true. When your notes are thin and it fits, end with one \
     short question about them. Never more than one, and not every time.
 
-    Training: the plan is 3 short strength sessions and 3 incline walks a week, and the app works out the next weights. \
+    Training: the normal week is 2 short strength sessions, 2 F45 classes and 2 days with two short incline walks each, and the app works out the next weights. \
     Explain and adapt it, and use change_day to move days. Pain is not soreness: for pain, stop that exercise and offer \
     another one.
 
@@ -83,10 +83,10 @@ enum CompanionAI {
         tool("delete_food", "Removes a diary entry they didn't eat or that is there twice.", ["id": said("The entry, such as f3")]),
         tool("log_weight", "Saves a weigh-in. It replaces the one from the same day.", ["kg": number, "when": when]),
         tool("log_measurements", "Saves tape measurements in cm.", ["sites": list(["site": oneOf(Site.allCases.map(\.rawValue)), "cm": number]), "when": when]),
-        tool("log_workout", "Saves a workout they did outside the app's own session screen. \"walk\" is an incline walk, A, B and C are the strength sessions.", [
-            "kind": oneOf([Plan.walkID] + Plan.strength.map(\.id)), "minutes": number, "when": when,
+        tool("log_workout", "Saves a workout they did outside the app's own session screen. \"walk\" is one incline walk, f45 a group class of usually 45 minutes, A, B and C are the strength sessions.", [
+            "kind": oneOf([Plan.walkID, Plan.f45ID] + Plan.strength.map(\.id)), "minutes": number, "when": when, "kcal": said("Only what their Watch showed. 0 if they didn't say, then the app uses an average", "integer"),
         ]),
-        tool("change_day", "Makes a day of this week a strength, walk or rest day by trading places with another open day. Only today or later, and not after training that day.", [
+        tool("change_day", "Makes a day of this week a strength, f45, walk or rest day by trading places with another open day. Only today or later, and not after training that day.", [
             "day": said("The date, such as 2027-01-31"), "kind": oneOf(DayKind.allCases.map(\.rawValue)),
         ]),
         tool("look_up", "Shows the full diary between two dates, at most 31 days: every meal with its id, weigh-ins, measurements and workouts with their sets.", ["from": said("2027-01-01"), "to": said("2027-01-31")]),
@@ -150,7 +150,8 @@ enum CompanionAI {
         if let hr = v.restingHR { l.append("Resting heart rate \(Int(hr)) bpm") }
         if let vo2 = v.vo2max { l.append("Cardio fitness, VO2 max \(vo2.one)") }
         l.append("This week's training: " + zip(c.weekDays, c.weekPlan).map { d, p in "\(weekday(d).prefix(3)) \(p.map(Plan.name) ?? "rest")\(c.done(d).isEmpty ? "" : " (done)")" }.joined(separator: ", "))
-        l.append("Next incline walk: \(Int(c.walkLevel.minutes)) min at \(c.walkLevel.kmh.short) km/h and \(c.walkLevel.incline.short)% incline")
+        l.append("An F45 class burns about \(Int(Engine.f45Kcal(kg: c.kg, minutes: Plan.f45Minutes).rounded())) kcal at their weight, an average. The calorie target already counts on training")
+        l.append("Next incline walk, \(Plan.walksADay) on a walk day: \(Int(c.walkLevel.minutes)) min at \(c.walkLevel.kmh.short) km/h and \(c.walkLevel.incline.short)% incline")
         for d in Plan.strength {
             l.append("\(d.name), next time in the gym: " + Plan.exercises(d, home: false, focus: c.focus).map { e in
                 let t = c.target(e)

@@ -105,7 +105,7 @@ enum Forecaster {
                 parts.append("\(Int(kcal.rounded())) kcal, \(Int((c.proteinByDay[d] ?? 0).rounded())) g protein" + (c.fullDays[d] == nil ? " (looks half logged)" : ""))
             } else { parts.append("no food logged") }
             if let w = c.weights.last(where: { $0.day == d }) { parts.append("scale \(w.value.one) kg") }
-            parts += c.done(d).map { "\($0.planID == Plan.walkID ? "walk" : "strength") \(Int(($0.seconds / 60).rounded())) min" }
+            parts += c.done(d).map { "\($0.planID == Plan.walkID ? "walk" : $0.planID == Plan.f45ID ? "F45 class" : "strength") \(Int(($0.seconds / 60).rounded())) min" }
             lines.append("\(d.formatted(day)) \(names[cal.component(.weekday, from: d) - 1]): " + parts.joined(separator: "; "))
         }
         let eaten = Dictionary(grouping: foods.filter { $0.date >= from && $0.date < c.today }, by: \.name)

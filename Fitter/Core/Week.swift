@@ -1,10 +1,10 @@
 import Foundation
 
 enum DayKind: String, CaseIterable, Identifiable {
-    case strength, walk, rest
+    case strength, f45, walk, rest
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
-    init(_ plan: String?) { self = plan == nil ? .rest : plan == Plan.walkID ? .walk : .strength }
+    init(_ plan: String?) { self = plan == nil ? .rest : plan == Plan.walkID ? .walk : plan == Plan.f45ID ? .f45 : .strength }
 }
 
 extension Coach {
@@ -17,8 +17,15 @@ extension Coach {
     /// Days you can still change.
     func open(_ i: Int) -> Bool { weekDays[i] >= today && done(weekDays[i]).isEmpty }
 
+    /// Something is done, but today's second walk is still open. Any other workout can replace the walks.
+    func halfway(_ day: Date) -> Bool {
+        let logs = done(day)
+        guard day == today, plannedToday == Plan.walkID, !logs.isEmpty else { return false }
+        return logs.count < Plan.walksADay && logs.allSatisfy { $0.planID == Plan.walkID }
+    }
+
     /// Makes day `i` a different kind of day by trading places with another open day,
-    /// so the week keeps its 3 strength sessions, 3 walks and a rest day. `with` is that other day.
+    /// so the week keeps its strength sessions, F45 classes, walks and rest day. `with` is that other day.
     func swapped(_ i: Int, to kind: DayKind) -> (plan: [String?], with: Int?) {
         var w = weekPlan
         guard DayKind(w[i]) != kind else { return (w, nil) }
@@ -30,6 +37,7 @@ extension Coach {
         switch kind {
         case .rest: w[i] = nil
         case .walk: w[i] = Plan.walkID
+        case .f45: w[i] = Plan.f45ID
         case .strength:
             // Nothing left to trade: take the session you haven't done for longest.
             func last(_ id: String) -> Date { workouts.filter { $0.planID == id }.map(\.date).max() ?? .distantPast }

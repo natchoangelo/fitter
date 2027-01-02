@@ -6,6 +6,7 @@ struct TrainView: View {
     @AppStorage("atHome") private var home = false
     @State private var strength: StrengthDay?
     @State private var walking = false
+    @State private var logging = false
     @State private var detail: Exercise?
     /// Day of the week you tapped, 0 is Monday.
     @State private var chosen: Int?
@@ -35,6 +36,7 @@ struct TrainView: View {
             }
             .sheet(item: $detail) { ExerciseSheet(exercise: $0, coach: coach) }
             .fullScreenCover(item: $strength) { StrengthSession(day: $0, home: home, coach: coach) }
+            .sheet(isPresented: $logging) { F45Sheet(coach: coach, day: coach.weekDays[index]) }
             .fullScreenCover(isPresented: $walking) { WalkSession(coach: coach) }
         }
     }
@@ -42,16 +44,18 @@ struct TrainView: View {
     private var week: some View {
         HStack(spacing: 0) {
             ForEach(Array(coach.weekDays.enumerated()), id: \.offset) { i, d in
-                let plan = coach.weekPlan[i], done = !coach.done(d).isEmpty, today = d == coach.today
+                let plan = coach.weekPlan[i], half = coach.halfway(d), done = !half && !coach.done(d).isEmpty, today = d == coach.today
                 let picked = chosen.map { $0 == i } ?? today
                 Button { withAnimation { chosen = i; traded = nil } } label: {
                     VStack(spacing: 8) {
                         Text(d.formatted(.dateTime.weekday(.narrow))).font(.caption).foregroundStyle(today ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).bold(today)
                         ZStack {
                             Circle().fill(done ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color(.tertiarySystemFill)))
+                            if half { Circle().trim(from: 0, to: 0.5).stroke(Color.brand, lineWidth: 3).rotationEffect(.degrees(-90)).padding(1.5) }
                             if picked { Circle().stroke(Color.brand, lineWidth: 2).padding(-3) }
-                            if done { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(Color(.systemBackground)) }
+                            if done { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(Color(.systemBackground)).accessibilityHidden(true) } // VoiceOver takes a checkmark for "selected"
                             else if plan == Plan.walkID { Image(systemName: "figure.walk").font(.footnote) }
+                            else if plan == Plan.f45ID { Text("F45").font(.caption2.bold()) }
                             else { Text(plan ?? "–").font(.footnote.bold()) }
                         }
                         .foregroundStyle(Color.primary).frame(width: 36, height: 36)
@@ -59,21 +63,21 @@ struct TrainView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(d.formatted(.dateTime.weekday(.wide))), \(plan.map(Plan.name) ?? "Rest")\(done ? ", done" : "")")
+                .accessibilityLabel("\(d.formatted(.dateTime.weekday(.wide))), \(plan.map(Plan.name) ?? "Rest")\(done ? ", done" : half ? ", half done" : "")")
                 .accessibilityAddTraits(picked ? .isSelected : [])
             }
         }
         .card()
     }
 
-    /// Gym, walk or rest. Only for days that aren't over.
+    /// Strength, F45, walk or rest. Only for days that aren't over.
     @ViewBuilder private var swap: some View {
         if coach.open(index) {
             VStack(spacing: 8) {
                 Picker("Training type", selection: Binding(get: { DayKind(selected) }, set: change)) { ForEach(DayKind.allCases) { Text($0.name).tag($0) } }
                     .pickerStyle(.segmented)
                 if let traded {
-                    Text("\(coach.weekDays[traded].formatted(.dateTime.weekday(.wide))) is now \(coach.weekPlan[traded].map { $0 == Plan.walkID ? "your walk" : Plan.name($0) } ?? "your rest day").").font(.footnote).foregroundStyle(.secondary)
+                    Text("\(coach.weekDays[traded].formatted(.dateTime.weekday(.wide))) is now \(coach.weekPlan[traded].map { $0 == Plan.walkID ? "your walk day" : Plan.name($0) } ?? "your rest day").").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .accessibilityElement(children: .contain).accessibilityIdentifier("swap")
@@ -90,7 +94,7 @@ struct TrainView: View {
     }
 
     @ViewBuilder private var session: some View {
-        if selected == Plan.walkID { walkCard } else if let day = Plan.strength.first(where: { $0.id == selected }) { strengthCard(day) } else {
+        if selected == Plan.walkID { walkCard } else if selected == Plan.f45ID { f45Card } else if let day = Plan.strength.first(where: { $0.id == selected }) { strengthCard(day) } else {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: "bed.double.fill").font(.title).foregroundStyle(.tint)
                 Text("Rest day").font(.title2.bold())
@@ -147,14 +151,39 @@ struct TrainView: View {
             }
             WalkFigure(incline: l.incline).frame(height: 210).frame(maxWidth: .infinity)
             HStack {
-                number(l.minutes.whole, "min"); Spacer(); number(l.incline.short, "% incline"); Spacer(); number(l.kmh.short, "km/h"); Spacer()
-                number(Engine.walkKcal(kg: coach.kg, kmh: l.kmh, incline: l.incline, minutes: l.minutes).whole, "kcal")
+                number("\(Plan.walksADay) × \(l.minutes.whole)", "min"); Spacer(); number(l.incline.short, "% incline"); Spacer(); number(l.kmh.short, "km/h"); Spacer()
+                number(Engine.walkKcal(kg: coach.kg, kmh: l.kmh, incline: l.incline, minutes: l.minutes * Double(Plan.walksADay)).whole, "kcal")
             }
             .explains(walkInsight(l))
+            Text(coach.halfway(coach.weekDays[index]) ? "1 of \(Plan.walksADay) done. One more later today." : "Two short walks, for example morning and evening.").font(.footnote).foregroundStyle(.secondary)
             Button { walking = true } label: { Text("Start").bold().frame(maxWidth: .infinity).padding(.vertical, 8) }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
         }
         .card()
+    }
+
+    private var f45Card: some View {
+        let kcal = Engine.f45Kcal(kg: coach.kg, minutes: Plan.f45Minutes)
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("F45").font(.title2.bold())
+                Spacer()
+                Image(systemName: Plan.symbol(Plan.f45ID)).font(.title).foregroundStyle(.tint)
+            }
+            HStack { number(Plan.f45Minutes.whole, "min"); Spacer(); number("≈ \(kcal.whole)", "kcal, average"); Spacer(); number("Full body", "cardio + strength") }
+                .explains(f45Insight(kcal))
+            Button { logging = true } label: { Text("Log session").bold().frame(maxWidth: .infinity).padding(.vertical, 8) }
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+        }
+        .card()
+    }
+
+    private func f45Insight(_ kcal: Double) -> Insight {
+        let extra = kcal - Engine.sittingKcal(kg: coach.kg, minutes: Plan.f45Minutes)
+        return Insight(title: "F45 session", value: "≈ \(kcal.whole) kcal",
+                       summary: "The average for your weight. In a study of similar group classes, people of 75 kg burned 485 kcal in 44 minutes.",
+                       steps: [("Most people", "\((kcal * 0.8).whole)–\((kcal * 1.2).whole) kcal"), ("More than sitting", "\(extra.whole) kcal"), ("1 kg of fat", "≈ \((Engine.kcalPerKg / extra).whole) sessions")],
+                       note: "F45 advertises up to 750 for everyone, but it depends on your weight and effort. Your calorie target stays the same, so don't eat it back.")
     }
 
     private func number(_ v: String, _ unit: String) -> some View {

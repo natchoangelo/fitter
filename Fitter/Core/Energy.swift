@@ -35,6 +35,10 @@ extension Engine {
     /// Lifting with rests, about 3.5 times resting. Includes the resting part, like `walkKcal`.
     static func strengthKcal(kg: Double, minutes: Double) -> Double { 3.5 * 3.5 * kg / 1000 * 5 * minutes }
 
+    /// A group class like F45: 8.5 times resting on average, measured with breathing masks over whole 44 min classes
+    /// with warm-up and cool-down (Willis et al. 2019: 485 kcal at 75 kg). Includes the resting part.
+    static func f45Kcal(kg: Double, minutes: Double) -> Double { 8.5 * 3.5 * kg / 1000 * 5 * minutes }
+
     static func sittingKcal(kg: Double, minutes: Double) -> Double { 3.5 * kg / 1000 * 5 * minutes }
 }
 
@@ -50,9 +54,14 @@ extension Coach {
                          eaten: eaten, moveGoal: max(0, burn - resting - target * Engine.digestion), deficitGoal: max(0, burn - target), stepKcal: walked)
     }
 
-    /// Calories of one workout. Strength is an estimate from its length.
+    /// Calories of one workout. Strength and F45 are estimates from their length, unless you typed in what your Watch said.
     func kcal(_ w: WorkoutLog) -> Double {
-        w.kcal > 0 ? w.kcal : w.planID == Plan.walkID ? 0 : Engine.strengthKcal(kg: kg, minutes: w.seconds / 60)
+        if w.kcal > 0 { return w.kcal }
+        switch w.planID {
+        case Plan.walkID: return 0
+        case Plan.f45ID: return Engine.f45Kcal(kg: kg, minutes: w.seconds / 60)
+        default: return Engine.strengthKcal(kg: kg, minutes: w.seconds / 60)
+        }
     }
 
     func steps(for kcal: Double) -> Double {

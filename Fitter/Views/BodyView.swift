@@ -1,6 +1,4 @@
-import AVKit
 import Charts
-import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -9,18 +7,13 @@ struct BodyView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \BodyShot.date, order: .reverse) private var shots: [BodyShot]
     @State private var range = 30
-    @State private var camera: CameraMode?
-    @State private var pick: PhotosPickerItem?
-    @State private var picking = false
-    @State private var open: BodyShot?
+    @State private var open: ShotDay?
     @State private var comparing = false
     @State private var measuring = false
     @State private var checking = false
     @State private var history = false
     @State private var training = false
     @Query(sort: \TrainerReview.date, order: .reverse) private var reviews: [TrainerReview]
-
-    enum CameraMode: Int, Identifiable { case photo, video; var id: Int { rawValue } }
 
     var body: some View {
         NavigationStack {
@@ -36,11 +29,8 @@ struct BodyView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Body")
-            .fullScreenCover(item: $camera) { mode in CameraView(video: mode == .video) { add($0) }.ignoresSafeArea() }
-            .photosPicker(isPresented: $picking, selection: $pick, matching: .any(of: [.images, .videos]))
-            .onChange(of: pick) { _, new in Task { await load(new) } }
-            .sheet(item: $open) { ShotView(shot: $0) }
-            .sheet(isPresented: $comparing) { CompareView(shots: shots.filter { $0.image != nil }.reversed()) }
+            .sheet(item: $open) { ShotDayView(day: $0.day) }
+            .sheet(isPresented: $comparing) { CompareView(shots: ShotDay.group(shots).compactMap(\.primary).reversed()) }
             .sheet(isPresented: $measuring) { MeasureSheet(coach: coach) }
             .sheet(isPresented: $checking) { CheckupView(coach: coach) }
             .sheet(isPresented: $training) { TrainerView(coach: coach) }
@@ -136,38 +126,42 @@ struct BodyView: View {
             HStack {
                 Text("Progress").font(.headline)
                 Spacer()
-                if shots.filter({ $0.image != nil }).count > 1 { Button("Compare") { comparing = true }.font(.subheadline.weight(.semibold)) }
+                if ShotDay.group(shots).compactMap(\.primary).count > 1 { Button("Compare") { comparing = true }.font(.subheadline.weight(.semibold)) }
             }
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 10) {
-                    Menu {
-                        if CameraView.available {
-                            Button("Photo", systemImage: "camera") { camera = .photo }
-                            Button("Video, up to 15 s", systemImage: "video") { camera = .video }
-                        }
-                        Button("From library", systemImage: "photo.on.rectangle") { picking = true }
-                    } label: {
-                        VStack(spacing: 8) { Image(systemName: "plus").font(.title2.bold()); Text("Add").font(.footnote) }
+                    AddShots { busy in
+                        VStack(spacing: 8) { if busy == nil { Image(systemName: "plus").font(.title2.bold()) } else { ProgressView() }; Text(busy ?? "Add").font(.footnote) }
                             .frame(width: 105, height: 140).background(Color.brand.opacity(0.14), in: .rect(cornerRadius: 16))
                     }
-                    ForEach(shots) { s in
-                        Button { open = s } label: {
-                            Thumb(data: s.image, symbol: "figure", edge: 420).frame(width: 105, height: 140)
-                                .overlay(alignment: .bottomLeading) {
-                                    Text(s.date.formatted(.dateTime.day().month(.abbreviated))).font(.caption2.bold()).foregroundStyle(.white).padding(6).shadow(radius: 3)
-                                }
-                                .overlay(alignment: .topTrailing) { if s.video != nil { Image(systemName: "play.circle.fill").foregroundStyle(.white).padding(6).shadow(radius: 3) } }
-                                .clipShape(.rect(cornerRadius: 16))
-                        }
-                        .buttonStyle(PressStyle())
-                        .accessibilityLabel("Progress from \(s.date.formatted(date: .long, time: .omitted))")
+                    ForEach(ShotDay.group(shots)) { d in
+                        Button { open = d } label: { tile(d) }
+                            .buttonStyle(PressStyle())
+                            .accessibilityLabel("Progress from \(d.day.formatted(date: .long, time: .omitted)), \(d.summary)")
                     }
                 }
             }
             .scrollIndicators(.hidden).frame(height: 140)
-            Text("Same spot, same light, same time of day.").font(.footnote).foregroundStyle(.secondary)
+            Text("Primary photo: same spot, same light, same time of day. Add as many others as you like.").font(.footnote).foregroundStyle(.secondary)
         }
         .card()
+    }
+
+    private func tile(_ d: ShotDay) -> some View {
+        Thumb(data: d.cover?.image, symbol: "figure", edge: 420).frame(width: 105, height: 140)
+            .overlay(alignment: .bottomLeading) {
+                Text(d.day.formatted(.dateTime.day().month(.abbreviated))).font(.caption2.bold()).foregroundStyle(.white).padding(6).shadow(radius: 3)
+            }
+            .overlay(alignment: .topTrailing) {
+                if d.shots.count > 1 || d.videos > 0 {
+                    HStack(spacing: 3) {
+                        if d.videos > 0 { Image(systemName: "play.fill").font(.system(size: 8)) }
+                        if d.shots.count > 1 { Text("\(d.shots.count)").monospacedDigit() }
+                    }
+                    .font(.caption2.bold()).foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 4).background(.black.opacity(0.45), in: .capsule).padding(6)
+                }
+            }
+            .clipShape(.rect(cornerRadius: 16))
     }
 
     private var trainer: some View {
@@ -186,22 +180,6 @@ struct BodyView: View {
             .card()
         }
         .buttonStyle(PressStyle()).disabled(!ready)
-    }
-
-    private func add(_ s: Shot) {
-        guard s.image != nil || s.video != nil else { return }
-        context.insert(BodyShot(image: s.image?.scaled(maxEdge: 1600).jpegData(compressionQuality: 0.8), video: s.video))
-    }
-
-    private func load(_ item: PhotosPickerItem?) async {
-        guard let item, let data = try? await item.loadTransferable(type: Data.self) else { return }
-        if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-            let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
-            try? data.write(to: url, options: .completeFileProtection)
-            add(Shot(image: await url.firstFrame(), video: data))
-            try? FileManager.default.removeItem(at: url)
-        } else if let image = UIImage(data: data) { add(Shot(image: image)) }
-        pick = nil
     }
 
     // MARK: Measurements
@@ -332,40 +310,7 @@ struct WeightHistory: View {
     }
 }
 
-struct ShotView: View {
-    var shot: BodyShot
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    @State private var player: AVPlayer?
-    @State private var file: URL?
-    @State private var asking = false
-    var body: some View {
-        NavigationStack {
-            Group {
-                if let player { VideoPlayer(player: player) } else if let d = shot.image, let i = UIImage(data: d) { Image(uiImage: i).resizable().scaledToFit() }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).background(.black)
-            .navigationTitle(shot.date.formatted(.dateTime.day().month().year())).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Delete", systemImage: "trash", role: .destructive) { asking = true } }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-            .confirmationDialog("Delete this for good?", isPresented: $asking, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { context.delete(shot); dismiss() }
-            }
-        }
-        .onAppear {
-            guard let v = shot.video else { return }
-            let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
-            guard (try? v.write(to: url, options: .completeFileProtection)) != nil else { return }
-            file = url
-            player = AVPlayer(url: url)
-        }
-        .onDisappear { player?.pause(); if let file { try? FileManager.default.removeItem(at: file) } }
-    }
-}
-
-/// Drag the line to wipe between two dates.
+/// Drag the line to wipe between the primary photos of two days.
 struct CompareView: View {
     var shots: [BodyShot]
     @State private var a = 0

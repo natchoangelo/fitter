@@ -443,6 +443,26 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(text(containing: "1 min").waitForExistence(timeout: 4))
     }
 
+    func testF45() {
+        launch(["-demo", "-tab", "3"])
+        tap(button("Wednesday"))
+        XCTAssertTrue(text(containing: "kcal, average").waitForExistence(timeout: 4))
+        sleep(1); shot("f45-card")
+        tap(text(containing: "kcal, average"))
+        XCTAssertTrue(text(containing: "1 kg of fat").waitForExistence(timeout: 4))
+        sleep(1); shot("f45-why")
+        app.swipeDown(velocity: .fast); sleep(1)
+        tap(app.buttons["Log an F45 session"])
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 4))
+        sleep(1); shot("f45-log")
+        tap(app.textFields.firstMatch); app.typeText("512")
+        tap(app.buttons["Save"])
+        XCTAssertTrue(text(containing: "512 kcal").waitForExistence(timeout: 4))
+        sleep(1); shot("f45-saved")
+        app.tabBars.buttons["Today"].tap()
+        XCTAssertTrue(text(containing: "Done, 45 min").waitForExistence(timeout: 4))
+    }
+
     func testBurnedAndEaten() {
         launch(["-demo"])
         XCTAssertTrue(text(containing: "Burned vs eaten today").waitForExistence(timeout: 6))
@@ -459,7 +479,7 @@ final class FlowTests: XCTestCase {
         launch(["-demo", "-tab", "3"])
         tap(button("Tuesday"))
         XCTAssertTrue(button("Tuesday").isSelected)
-        XCTAssertFalse(button("Saturday").isSelected, "Both are walks, only one was tapped")
+        XCTAssertFalse(button("Thursday").isSelected, "Both are walks, only one was tapped")
         sleep(1); shot("walk-card")
         tap(app.buttons["Start"])
         XCTAssertTrue(text(containing: "Goal").waitForExistence(timeout: 4))
@@ -487,6 +507,53 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Waist goal"].waitForExistence(timeout: 4))
         shot("waist")
     }
+
+    /// The video part only runs when the simulator's library has one.
+    func testSeveralShotsADay() {
+        launch(["-demo", "-tab", "2"])
+        let add = app.buttons["Add"]
+        for _ in 0..<4 where !add.isHittable { app.swipeUp(velocity: .slow) }
+        tap(add); tap(app.buttons["From library"])
+        let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")), video = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Video'")).firstMatch
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 15), "The library opens")
+        sleep(2)
+        let hasVideo = video.exists, middle = CGVector(dx: 0.5, dy: 0.5)
+        for i in 0..<2 { photos.element(boundBy: i).coordinate(withNormalizedOffset: middle).tap() }
+        if hasVideo { video.coordinate(withNormalizedOffset: middle).tap() }
+        sleep(1); shot("shots-library")
+        // The library's checkmark, by position: the card behind it has an Add button too.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.165)).tap()
+        let today = button(containing: hasVideo ? "2 photos, 1 video" : "2 photos")
+        XCTAssertTrue(today.waitForExistence(timeout: 30), "One tile for the whole day")
+        sleep(1); shot("shots-tile")
+        today.tap()
+        let n = hasVideo ? 3 : 2
+        XCTAssertTrue(app.staticTexts["1 of \(n)"].waitForExistence(timeout: 4))
+        app.swipeLeft()
+        XCTAssertTrue(app.staticTexts["2 of \(n)"].waitForExistence(timeout: 4))
+        tap(app.buttons["Make primary"])
+        XCTAssertTrue(app.buttons["Make primary"].waitForNonExistence(timeout: 4))
+        sleep(1); shot("shots-day")
+        if hasVideo {
+            app.swipeLeft()
+            XCTAssertTrue(app.staticTexts["3 of 3"].waitForExistence(timeout: 4))
+            sleep(2); shot("shots-video")
+        }
+        tap(app.buttons["Save"]); sleep(1); shot("shots-save")
+        tap(app.buttons["Save all \(n)"])
+        let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        // iOS only asks the first time. After that "Saved" comes at once and is gone again in 2 seconds.
+        var saved = app.buttons["Saved to Photos"].waitForExistence(timeout: 2)
+        if !saved, ok.waitForExistence(timeout: 4) { ok.tap(); saved = app.buttons["Saved to Photos"].waitForExistence(timeout: 10) }
+        XCTAssertTrue(saved)
+        tap(app.buttons["Delete"].firstMatch); sleep(1)
+        app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.staticTexts["\(n - 1) of \(n - 1)"].waitForExistence(timeout: 4), "Only that one is gone")
+        tap(app.buttons["Done"])
+        XCTAssertTrue(button(containing: hasVideo ? ", 2 photos" : ", 1 photo").waitForExistence(timeout: 4))
+    }
+
+    private func button(containing s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }
 
     func testTrainer() {
         launch(["-demo", "-tab", "2", "-fakeai"])

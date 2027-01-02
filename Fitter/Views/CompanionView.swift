@@ -57,7 +57,7 @@ struct CompanionView: View {
 
     private func intro(_ chat: Companion) -> some View {
         VStack(spacing: 12) {
-            Image(systemName: "bubble.left.and.text.bubble.right.fill").font(.system(size: 44)).foregroundStyle(.tint).padding(.bottom, 4)
+            Image(systemName: "message.fill").font(.system(size: 44)).foregroundStyle(.tint).padding(.bottom, 4)
             Text("Your trainer and nutritionist").font(.title2.bold())
             Text("Ask anything, or send a photo of your meal and I'll log it. I know your numbers, and I learn from what you tell me.").foregroundStyle(.secondary)
             if hasKey {

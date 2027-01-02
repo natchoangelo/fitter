@@ -12,7 +12,7 @@ extension Session {
 
 extension WorkoutLog {
     var minutes: Int { Int((seconds / 60).rounded()) }
-    var symbol: String { planID == Plan.walkID ? "figure.walk.treadmill" : "dumbbell.fill" }
+    var symbol: String { Plan.symbol(planID) }
     /// Every exercise in the order you did it.
     var exercises: [(id: String, session: Session)] {
         var order: [String] = []
@@ -49,6 +49,7 @@ struct WorkoutLogCard: View {
     var coach: Coach
     @State private var open: WorkoutLog?
     @State private var all = false
+    @State private var logging = false
     var body: some View {
         let logs = coach.workouts.sorted { $0.date > $1.date }
         VStack(alignment: .leading, spacing: 14) {
@@ -57,6 +58,7 @@ struct WorkoutLogCard: View {
                 Spacer()
                 if logs.count > 3 { Button("All \(logs.count)") { all = true }.font(.subheadline.weight(.semibold)) }
             }
+            Button { logging = true } label: { Label("Log an F45 session", systemImage: "plus.circle.fill").font(.subheadline.weight(.semibold)) }
             if logs.isEmpty { Text("Every workout you save lands here.").font(.subheadline).foregroundStyle(.secondary) }
             ForEach(logs.prefix(3)) { l in
                 Divider()
@@ -65,6 +67,7 @@ struct WorkoutLogCard: View {
         }
         .card()
         .sheet(item: $open) { WorkoutDetail(log: $0, coach: coach) }
+        .sheet(isPresented: $logging) { F45Sheet(coach: coach) }
         .sheet(isPresented: $all) { WorkoutHistory(coach: coach) }
     }
 }

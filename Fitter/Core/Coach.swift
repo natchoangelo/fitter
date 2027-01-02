@@ -132,6 +132,7 @@ struct Coach {
     // MARK: Training
 
     var weekWorkouts: [WorkoutLog] { workouts.filter { $0.date >= weekDays[0] } }
+    var daysTrained: Int { weekDays.filter { !done($0).isEmpty }.count }
     var walksDone: Int { workouts.filter { $0.planID == Plan.walkID }.count }
     var walkLevel: WalkLevel { Plan.levels[Plan.level(walksDone: walksDone)] }
     var plannedToday: String? { weekDays.firstIndex(of: today).flatMap { weekPlan[$0] } }
@@ -170,8 +171,8 @@ struct Coach {
         let past = weekDays.filter { $0 <= today && (!firstWeek || $0 >= startDay) }
         let protein5 = weekGoal(5), six = weekGoal(6)
         let all = [
-            Challenge(name: "Train", symbol: "figure.strengthtraining.traditional", done: weekWorkouts.count, goal: trainGoal,
-                      why: "A full week is 3 strength sessions and 3 walks. Strength tells your body to keep muscle while fat goes.", full: 6),
+            Challenge(name: "Train", symbol: "figure.strengthtraining.traditional", done: daysTrained, goal: trainGoal,
+                      why: "Days you trained. A full week is 2 strength days, 2 F45 classes and 2 walk days. Strength tells your body to keep muscle while fat goes.", full: 6),
             Challenge(name: "Protein", symbol: "bolt.fill", done: past.filter { (proteinByDay[$0] ?? 0) >= protein * 0.9 }.count, goal: protein5,
                       why: "Reach 90% of your protein target on \(protein5) \(protein5 == 1 ? "day" : "days"). Protein keeps you full and protects muscle.", full: 5),
             Challenge(name: "Weigh in", symbol: "scalemass.fill", done: past.filter { d in weights.contains { $0.day == d } }.count, goal: six,

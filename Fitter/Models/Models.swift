@@ -70,6 +70,8 @@ import SwiftData
     /// For a video this is its first frame.
     @Attribute(.externalStorage) var image: Data?
     @Attribute(.externalStorage) var video: Data?
+    /// Chosen as the day's primary photo. Without a choice it's the first photo of the day.
+    var primary: Bool = false
     init(date: Date = .now, image: Data?, video: Data? = nil) {
         self.date = date
         self.image = image

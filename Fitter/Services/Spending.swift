@@ -7,7 +7,7 @@ import Observation
         case coach, food, trainer, forecast
         var id: String { rawValue }
         var name: String { switch self { case .coach: "Coach chat"; case .food: "Food estimates"; case .trainer: "Body photo reviews"; case .forecast: "Forecasts" } }
-        var symbol: String { switch self { case .coach: "bubble.left.and.text.bubble.right"; case .food: "fork.knife"; case .trainer: "figure"; case .forecast: "chart.line.downtrend.xyaxis" } }
+        var symbol: String { switch self { case .coach: "message.fill"; case .food: "fork.knife"; case .trainer: "figure"; case .forecast: "chart.line.downtrend.xyaxis" } }
     }
 
     struct Sum: Codable, Equatable { var calls = 0; var usd = 0.0 }

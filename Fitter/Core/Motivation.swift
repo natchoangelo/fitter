@@ -29,7 +29,7 @@ enum Motivation {
     }
 
     static func lines(_ mood: Mood, _ c: Coach, _ tone: Tone) -> [String] {
-        let plan = c.plannedToday == Plan.walkID ? "walk" : "workout"
+        let plan = Plan.noun(c.plannedToday)
         let toGo = c.kgToWaistGoal.flatMap { $0 >= 1 ? $0.whole : nil }
         switch (tone, mood) {
         case (.off, _): return []
@@ -53,7 +53,7 @@ enum Motivation {
                     "Cut the crap and do the damn \(plan).",
                     "All day to do one \(plan) and you did fuck all.",
                     "Still no \(plan). Your excuses are in better shape than you.",
-                    "20 minutes. You've scrolled longer than that on the toilet.",
+                    "\(c.plannedToday == Plan.f45ID ? 45 : 20) minutes. You've scrolled longer than that on the toilet.",
                     "Future you is fat and blames you. Go do the \(plan)."]
         case (.brutal, .over):
             return ["Over target. Did you chew, or just inhale it?",

@@ -243,6 +243,11 @@ enum Plan {
         StrengthDay(id: "C", name: "Strength C", gym: ["lunge", "incline", "seatedrow", "curl"], home: ["lunge", "pushup", "bandrow", "bandcurl"]),
     ]
     static let walkID = "walk"
+    static let f45ID = "f45"
+    /// A class with warm-up and cool-down.
+    static let f45Minutes = 45.0
+    /// Short walks on a walk day, instead of one long one.
+    static let walksADay = 2
 
     /// Two muscle groups at most, so sessions stay short.
     static let maxFocus = 2
@@ -258,19 +263,25 @@ enum Plan {
     }
 
     /// Monday first.
-    static let week: [String?] = ["A", walkID, "B", walkID, "C", walkID, nil]
+    static let week: [String?] = ["A", walkID, f45ID, walkID, f45ID, "B", nil]
 
     static func name(_ id: String) -> String {
-        id == walkID ? "Incline walk" : strength.first { $0.id == id }?.name ?? "Workout"
+        id == walkID ? "Incline walk" : id == f45ID ? "F45" : strength.first { $0.id == id }?.name ?? "Workout"
     }
+
+    static func symbol(_ id: String) -> String {
+        id == walkID ? "figure.walk.treadmill" : id == f45ID ? "figure.highintensity.intervaltraining" : "dumbbell.fill"
+    }
+    /// In the middle of a sentence.
+    static func noun(_ id: String?) -> String { id == walkID ? "walk" : id == f45ID ? "F45 session" : "workout" }
 
     static let levels = [
         WalkLevel(kmh: 4.5, incline: 5, minutes: 20),
         WalkLevel(kmh: 4.8, incline: 7, minutes: 25),
-        WalkLevel(kmh: 5.0, incline: 10, minutes: 30),
-        WalkLevel(kmh: 5.2, incline: 12, minutes: 35),
+        WalkLevel(kmh: 5.0, incline: 10, minutes: 25),
+        WalkLevel(kmh: 5.2, incline: 12, minutes: 25),
     ]
-    /// Moves up after every 6 walks, about two weeks.
+    /// Moves up after every 6 walks. Twice a day, so they get steeper and not longer.
     static func level(walksDone: Int) -> Int { min(walksDone / 6, levels.count - 1) }
 
     /// 3 min warm-up, then about 40 s a set (70 s if each side) and 75 s rest.

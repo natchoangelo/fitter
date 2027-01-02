@@ -296,13 +296,15 @@ import UIKit
 
         case "log_workout":
             let minutes = try number("minutes", 1...300), d = try date(input), kind = input["kind"] as? String ?? "", c = coach()
-            guard kind == Plan.walkID || Plan.strength.contains(where: { $0.id == kind }) else { throw Problem("kind must be walk, A, B or C.") }
+            guard [Plan.walkID, Plan.f45ID].contains(kind) || Plan.strength.contains(where: { $0.id == kind }) else { throw Problem("kind must be walk, f45, A, B or C.") }
             let kcal = kind == Plan.walkID ? Engine.walkKcal(kg: c.kg, kmh: c.walkLevel.kmh, incline: c.walkLevel.incline, minutes: minutes) : 0
-            let w = WorkoutLog(date: d, planID: kind, seconds: minutes * 60, kcal: kcal)
+            let watch = (input["kcal"] as? NSNumber)?.doubleValue ?? 0
+            guard (0...3000).contains(watch) else { throw Problem("kcal must be between 0 and 3000.") }
+            let w = WorkoutLog(date: d, planID: kind, seconds: minutes * 60, kcal: watch > 0 ? watch : kcal)
             context.insert(w)
-            did(kind == Plan.walkID ? "figure.walk.treadmill" : "dumbbell.fill", Plan.name(kind), "\(minutes.whole) min" + label(d)) { if w.modelContext != nil { w.modelContext?.delete(w) } }
+            did(Plan.symbol(kind), Plan.name(kind), "\(minutes.whole) min, \(c.kcal(w).whole) kcal" + label(d)) { if w.modelContext != nil { w.modelContext?.delete(w) } }
             let now = coach()
-            return "Saved. Workouts this week: \(now.weekWorkouts.count) of \(now.trainGoal)."
+            return "Saved. About \(Int(now.kcal(w).rounded())) kcal. Days trained this week: \(now.daysTrained) of \(now.trainGoal)."
 
         case "change_day":
             let c = coach()
@@ -360,7 +362,7 @@ import UIKit
             for m in c.measurements where cal.isDate(m.date, inSameDayAs: d) { l.append("  measured " + Site.allCases.compactMap { s in m[keyPath: s.key].map { "\(s.rawValue) \($0.short) cm" } }.joined(separator: ", ")) }
             for w in c.done(d) {
                 let sets = w.sets.map { "\(Exercise.byID[$0.exercise]?.name ?? $0.exercise) \($0.kg.short) kg × \($0.reps)" }.joined(separator: ", ")
-                l.append("  \(Plan.name(w.planID)) \(Int((w.seconds / 60).rounded())) min" + (sets.isEmpty ? "" : ": " + sets))
+                l.append("  \(Plan.name(w.planID)) \(Int((w.seconds / 60).rounded())) min, about \(Int(c.kcal(w).rounded())) kcal" + (sets.isEmpty ? "" : ": " + sets))
             }
             out.append(l.count == 1 ? l[0] + " nothing logged" : l.joined(separator: "\n"))
             d = cal.date(byAdding: .day, value: 1, to: d)!

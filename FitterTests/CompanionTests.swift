@@ -110,6 +110,15 @@ import UIKit
         #expect(old.todayKg == nil && old.waist == nil && old.walksDone == 0)
     }
 
+    @Test func logsAnF45Class() throws {
+        let said = try chat.run("log_workout", ["kind": "f45", "minutes": 45, "when": "now", "kcal": 0])
+        let c = chat.coach(), w = try #require(c.workouts.first)
+        #expect(w.planID == Plan.f45ID && w.kcal == 0 && said.contains("\(Int(c.kcal(w).rounded())) kcal"))
+        _ = try chat.run("log_workout", ["kind": "f45", "minutes": 45, "when": "now", "kcal": 510])
+        #expect(chat.coach().workouts.contains { $0.kcal == 510 })
+        #expect(chat.coach().daysTrained == 1)
+    }
+
     @Test func movesADayAndBack() throws {
         let c = chat.coach(), i = c.weekDays.firstIndex(of: c.today)!, before = c.weekPlan
         let kind: DayKind = DayKind(before[i]) == .rest ? .walk : .rest

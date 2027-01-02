@@ -66,11 +66,11 @@ struct RootView: View {
             if let profile = profiles.first {
                 CoachReader(profile: profile) { coach in
                     TabView(selection: $tab) {
-                        Tab("Today", systemImage: "circle.circle", value: 0) { TodayView(coach: coach, tab: $tab) }
+                        Tab("Today", systemImage: "flame.fill", value: 0) { TodayView(coach: coach, tab: $tab) }
                         Tab("Food", systemImage: "fork.knife", value: 1) { FoodView(coach: coach) }
-                        Tab("Coach", systemImage: "bubble.left.and.text.bubble.right", value: 4) { CompanionView(coach: coach) }
-                        Tab("Body", systemImage: "figure", value: 2) { BodyView(coach: coach) }
-                        Tab("Train", systemImage: "dumbbell", value: 3) { TrainView(coach: coach) }
+                        Tab("Coach", systemImage: "message.fill", value: 4) { CompanionView(coach: coach) }
+                        Tab("Body", systemImage: "figure.arms.open", value: 2) { BodyView(coach: coach) }
+                        Tab("Train", systemImage: "dumbbell.fill", value: 3) { TrainView(coach: coach) }
                     }
                     .onChange(of: !profile.checkupOffered && !health.asking, initial: true) { _, ready in if ready { checkup = true } }
                     .sheet(isPresented: $checkup) { CheckupView(coach: coach) }
@@ -144,13 +144,13 @@ enum Demo {
             c.insert(FoodEntry(date: ago(d, 12), name: "Lunch", kcal: 980 + Double(d % 5) * 90, protein: 70))
             c.insert(FoodEntry(date: ago(d, 19), name: "Dinner", kcal: 1020 + Double(d % 3) * 60, protein: 75))
             if d % 7 != 0 {
-                let id = ["A", "walk", "B", "walk", "C", "walk"][d % 6]
+                let id = ["A", "walk", "B", "walk", "f45", "walk"][d % 6]
                 let day = Plan.strength.first { $0.id == id }
                 let sets = (day?.gym ?? []).flatMap { e in (0..<3).map { n in
                     let x = Exercise.byID[e]!, weeks = (24 - d) / 6
                     return SetLog(exercise: e, kg: x.startKg.map { $0 + (weeks > 1 ? x.step : 0) } ?? 0, reps: x.reps.lowerBound + weeks + (n == 0 ? 1 : 0), left: n == 2 ? 1 : 3)
                 } }
-                c.insert(WorkoutLog(date: ago(d, 18), planID: id, seconds: 1620, kcal: id == "walk" ? 260 : 0, sets: sets))
+                c.insert(WorkoutLog(date: ago(d, 18), planID: id, seconds: id == "f45" ? 2700 : 1620, kcal: id == "walk" ? 260 : 0, sets: sets))
             }
         }
         for (d, w) in [(22, 101.0), (12, 99.5), (2, 98.0)] {
