@@ -1,15 +1,17 @@
 import Foundation
 
-/// The three nudges, each with its own switch and time.
+/// The nudges, each with its own switch and time.
 struct ReminderPrefs: Equatable, RawRepresentable {
     enum Kind: String, CaseIterable, Identifiable {
-        case weigh, train, dinner
+        case weigh, train, dinner, spot
+        /// The weak spot is switched on in its own screen, where its plan is.
+        static let inSettings: [Kind] = [.weigh, .train, .dinner]
         var id: String { rawValue }
-        var name: String { switch self { case .weigh: "Weigh in"; case .train: "Train"; case .dinner: "Log dinner" } }
+        var name: String { switch self { case .weigh: "Weigh in"; case .train: "Train"; case .dinner: "Log dinner"; case .spot: "Weak spot" } }
         /// Minutes after midnight.
-        var usual: Int { switch self { case .weigh: 7 * 60 + 30; case .train: 18 * 60; case .dinner: 20 * 60 + 30 } }
+        var usual: Int { switch self { case .weigh: 7 * 60 + 30; case .train: 18 * 60; case .dinner: 20 * 60 + 30; case .spot: 17 * 60 } }
         /// The tab a tap opens.
-        var tab: Int { switch self { case .weigh: 0; case .train: 3; case .dinner: 1 } }
+        var tab: Int { switch self { case .weigh: 0; case .train: 3; case .dinner: 1; case .spot: 0 } }
     }
     struct Slot: Equatable { var on = false; var minute: Int }
     var slots: [Kind: Slot] = Dictionary(uniqueKeysWithValues: Kind.allCases.map { ($0, Slot(minute: $0.usual)) })
@@ -36,7 +38,7 @@ struct Reminder: Equatable {
     var id: String { "fitter.\(kind.rawValue).\(Int(date.timeIntervalSince1970))" }
 
     /// The next two weeks. Made again whenever something changes, so what you've done today stays quiet.
-    static func plan(_ c: Coach, _ prefs: ReminderPrefs, tone: Tone, days: Int = 14) -> [Reminder] {
+    static func plan(_ c: Coach, _ prefs: ReminderPrefs, tone: Tone, spotPlan: String = "", days: Int = 14) -> [Reminder] {
         let cal = Calendar.current
         return (0..<days).flatMap { n -> [Reminder] in
             guard let day = cal.date(byAdding: .day, value: n, to: c.today) else { return [] }
@@ -47,6 +49,9 @@ struct Reminder: Equatable {
                 switch k {
                 case .weigh: if n == 0, c.todayKg != nil { return nil }
                 case .dinner: if n == 0, let last = c.lastFood, last >= day.addingTimeInterval(17 * 3600) { return nil }
+                case .spot:
+                    guard let s = c.spots.spot, s.covers(day), s.plans.contains(spotPlan) else { return nil }
+                    return Reminder(kind: k, date: at, text: lines(k, tone, walk: false)[0] + " Your plan: " + spotPlan)
                 case .train:
                     plan = c.weekDays.firstIndex(of: day).map { c.weekPlan[$0] } ?? Plan.week[(cal.component(.weekday, from: day) + 5) % 7]
                     if plan == nil || !c.done(day).isEmpty { return nil }
@@ -70,6 +75,9 @@ struct Reminder: Equatable {
         case (.dinner, .brutal): return ["What did you eat? Be honest, you sneaky bastard.", "Log your damn dinner.", "If you ate it, log it. All of it.", "Dinner doesn't count itself. Log it."]
         case (.dinner, .firm): return ["Log your dinner while you still remember it.", "One minute to finish today's food log."]
         case (.dinner, .off): return ["Time to log dinner."]
+        case (.spot, .brutal): return ["Danger zone. Don't screw this one up."]
+        case (.spot, .firm): return ["This is your tricky moment. You've got a plan."]
+        case (.spot, .off): return ["A tricky moment is coming up."]
         }
     }
 }

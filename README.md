@@ -4,6 +4,7 @@ An iPhone app for getting lean: calories, weight, photos, measurements and simpl
 
 - **Today**: calories left, burned vs eaten live from Apple Watch, weight trend, an AI forecast from your habits, today's session, challenges, longevity markers
 - **Food**: tell the chat what you ate, or send up to 4 photos with a few words ("1 of the 10 in the pack"), for an AI estimate. Correct it, save it. Scan a barcode, log a usual meal again with one tap, or enter it by hand. Plus 15 simple recipes with photos, times and steps, and a hand guide that turns grams into palms, fists and thumbs
+- **Weak spots**: one tap says how hungry you were. After 14 full days it shows when you tend to go over, what keeps you full, and warns you before the next risky moment. Worked out on the phone
 - **Body**: weight chart, progress photos and videos, comparison slider, a guided body check with scale and tape (body fat, fat and lean kilos, 10 measurements), and an AI trainer that looks at your photos and says what to work on
 - **Train**: 3 strength sessions and 3 incline walks a week, gym or home, with animated demos. Swap any day between strength, walk and rest. Every workout is kept in a log
 
@@ -32,7 +33,7 @@ Until this is on, the data exists only on the phone: deleting the app deletes it
 
 Press ⌘U in Xcode. Unit tests cover the maths, UI tests walk through the main flows with made-up data.
 
-To see the app with made-up data, add the launch argument `-demo` (nothing is saved). `-fakeai` gives canned AI replies without a key. `-gallery` shows every exercise figure. `-demo` skips the opening animation, add `-splash` to see it.
+To see the app with made-up data, add the launch argument `-demo` (nothing is saved). `-fakeai` gives canned AI replies without a key. `-gallery` shows every exercise figure. `-demo` skips the opening animation, add `-splash` to see it. `-demo -weak` has a weak spot in it.
 
 ## Where things are
 

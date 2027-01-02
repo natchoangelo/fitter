@@ -10,7 +10,7 @@ struct ReminderSection: View {
 
     var body: some View {
         Section {
-            ForEach(ReminderPrefs.Kind.allCases) { k in
+            ForEach(ReminderPrefs.Kind.inSettings) { k in
                 Toggle(k.name, isOn: Binding { prefs[k].on } set: { turn(k, $0) })
                 if prefs[k].on { DatePicker("\(k.name) at", selection: time(k), displayedComponents: .hourAndMinute).foregroundStyle(.secondary) }
             }

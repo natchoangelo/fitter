@@ -50,6 +50,7 @@ struct FoodView: View {
                         }
                     }
                     .buttonStyle(PressStyle())
+                    HungerAsk(now: coach.now)
                     again
                     diary
                     ideas
@@ -254,6 +255,7 @@ struct FoodEditSheet: View {
     @State private var protein: Double?
     @State private var carbs = 0.0
     @State private var fat = 0.0
+    @State private var hunger = 0
 
     private var recent: [FoodItem] {
         var seen = Set<String>()
@@ -276,6 +278,9 @@ struct FoodEditSheet: View {
                     if !recent.isEmpty { picks("Recent", recent) }
                     picks("Common", MealIdea.common)
                 } else {
+                    Section("Hungry before?") {
+                        Picker("Hungry before?", selection: $hunger) { Text("–").tag(0); ForEach(Hunger.allCases) { Text($0.name).tag($0.rawValue) } }.pickerStyle(.segmented)
+                    }
                     Button("Delete", role: .destructive) { if let entry { context.delete(entry) }; dismiss() }
                 }
             }
@@ -285,7 +290,7 @@ struct FoodEditSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!valid) }
             }
         }
-        .onAppear { if let e = entry { name = e.name; kcal = e.kcal.rounded(); protein = e.protein.rounded(); carbs = e.carbs; fat = e.fat } }
+        .onAppear { if let e = entry { name = e.name; kcal = e.kcal.rounded(); protein = e.protein.rounded(); carbs = e.carbs; fat = e.fat; hunger = e.hunger ?? 0 } }
     }
 
     private func picks(_ title: String, _ items: [FoodItem]) -> some View {
@@ -304,7 +309,7 @@ struct FoodEditSheet: View {
     private func save() {
         let e = entry ?? FoodEntry(date: date, name: "", kcal: 0, protein: 0)
         e.name = name.trimmingCharacters(in: .whitespaces); e.kcal = kcal ?? 0; e.protein = protein ?? 0; e.carbs = carbs; e.fat = fat
-        if entry == nil { context.insert(e) }
+        if entry == nil { context.insert(e) } else if hunger != e.hunger ?? 0 { e.hunger = hunger }
         dismiss()
     }
 }

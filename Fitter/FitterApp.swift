@@ -16,6 +16,7 @@ struct FitterApp: App {
         do { container = try Store.container(inMemory: demo) } catch { fatalError("Could not open the database: \(error)") }
         #if DEBUG
         if demo { Demo.fill(container.mainContext) }
+        if demo, CommandLine.arguments.contains("-weak") { Demo.weaken(container.mainContext) }
         #endif
         _health = State(initialValue: Health(demo: demo))
         Notifier.shared.start()
@@ -58,6 +59,7 @@ struct RootView: View {
     @State private var checkup = false
     @AppStorage("reminders") private var reminders = ReminderPrefs()
     @AppStorage("tone") private var tone = Tone.brutal
+    @AppStorage("spotPlan") private var spotPlan = ""
 
     var body: some View {
         ZStack {
@@ -71,7 +73,7 @@ struct RootView: View {
                     }
                     .onChange(of: !profile.checkupOffered && !health.asking, initial: true) { _, ready in if ready { checkup = true } }
                     .sheet(isPresented: $checkup) { CheckupView(coach: coach) }
-                    .onChange(of: Reminder.plan(coach, reminders, tone: tone), initial: true) { _, plan in Task { await Notifier.shared.schedule(plan) } }
+                    .onChange(of: Reminder.plan(coach, reminders, tone: tone, spotPlan: spotPlan), initial: true) { _, plan in Task { await Notifier.shared.schedule(plan) } }
                     .onChange(of: Notifier.shared.tab, initial: true) { _, t in if let t { tab = t; Notifier.shared.tab = nil } }
                 }
             } else {
@@ -158,6 +160,22 @@ enum Demo {
         c.insert(FoodEntry(date: cal.startOfDay(for: .now).addingTimeInterval(60), name: "Skyr, berries and oats", kcal: 385, protein: 33, carbs: 51, fat: 4))
         c.insert(FoodEntry(date: cal.startOfDay(for: .now).addingTimeInterval(120), name: "Chicken rice bowl", kcal: 510, protein: 48, carbs: 47, fat: 14))
         for (i, d) in [20, 8, 1].enumerated() { c.insert(BodyShot(date: ago(d), image: silhouette(1 - CGFloat(i) * 0.12))) }
+    }
+
+    /// Replaces the food with six weeks that go wrong on one evening, the same weekday as today. Start with `-demo -weak`.
+    @MainActor static func weaken(_ c: ModelContext) {
+        for f in (try? c.fetch(FetchDescriptor<FoodEntry>())) ?? [] { c.delete(f) }
+        let cal = Calendar.current
+        for d in 1...42 {
+            func at(_ h: Int) -> Date { cal.date(bySettingHour: h, minute: 20, second: 0, of: cal.date(byAdding: .day, value: -d, to: .now)!)! }
+            let bad = d % 7 == 0, skyr = d % 2 == 0
+            for (h, name, kcal, protein, hunger) in [
+                (8, skyr ? "Skyr, berries and oats" : "Croissant", skyr ? 385.0 : 420, skyr ? 33.0 : 8, 1),
+                (13, "Lunch", 640 + Double(d % 3) * 30, 35, skyr ? 1 : 2), (19, "Dinner", (bad ? 1700 : 800) + Double(d % 4) * 25, 50, bad ? 3 : 2),
+            ] {
+                let e = FoodEntry(date: at(h), name: name, kcal: kcal, protein: protein); e.hunger = hunger; c.insert(e)
+            }
+        }
     }
 
     private static func silhouette(_ belly: CGFloat) -> Data? {

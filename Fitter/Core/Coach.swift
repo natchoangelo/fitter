@@ -25,6 +25,7 @@ struct Coach {
     let latest: [KeyPath<Measurement, Double?>: Double]
     /// What the trainer added to the plan.
     let focus: [Focus]
+    let spots: WeakSpots
 
     private let cal = Calendar.current
 
@@ -67,6 +68,14 @@ struct Coach {
         for m in byDate { for s in Site.allCases { if let v = m[keyPath: s.key] { latest[s.key] = v } } }
         self.latest = latest
         waist = latest[\.waist]
+        let enough = resting * 0.6
+        spots = WeakSpots(foods: foods, full: kcalByDay.filter { $0.key < today && $0.value >= enough }, target: target, today: today)
+    }
+
+    /// Today is a weak spot and it isn't over yet.
+    var riskyToday: Bool {
+        guard let s = spots.spot, s.covers(today), !s.weekdays.isEmpty || s.part != nil else { return false }
+        return cal.component(.hour, from: now) < (s.part?.ends ?? 24)
     }
 
     var today: Date { cal.startOfDay(for: now) }

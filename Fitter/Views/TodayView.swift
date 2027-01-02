@@ -18,11 +18,14 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     if let line = Motivation.line(coach, tone: tone, skip: skip) { shout(line) }
+                    HungerAsk(now: coach.now)
+                    if coach.riskyToday { WeakSpotCard(coach: coach) }
                     fuel
                     EnergyCard(coach: coach)
                     weight
                     ForecastCard(coach: coach)
                     training
+                    if !coach.riskyToday { WeakSpotCard(coach: coach) }
                     HStack(spacing: 14) {
                         Tile(label: "Fat lost on paper", value: (coach.banked / Engine.kcalPerKg).two, unit: "kg", symbol: "equal.circle.fill").explains(coach.bankedInsight)
                         Tile(label: "1 kg of fat", value: "7,700", unit: "kcal", symbol: "flame.fill", tint: .food).explains(coach.kiloInsight)

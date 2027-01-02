@@ -51,6 +51,8 @@ import SwiftData
     var protein: Double = 0
     var carbs: Double = 0
     var fat: Double = 0
+    /// See `Hunger`. Nil until asked.
+    var hunger: Int?
     @Attribute(.externalStorage) var photo: Data?
     init(date: Date = .now, name: String, kcal: Double, protein: Double, carbs: Double = 0, fat: Double = 0, photo: Data? = nil) {
         self.date = date

@@ -170,6 +170,37 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(salmon.waitForExistence(timeout: 4))
     }
 
+    func testHungerAndWeakSpot() {
+        launch(["-demo", "-weak", "-tone", "off"])
+        let card = app.buttons["weakspot"]
+        XCTAssertTrue(card.waitForExistence(timeout: 6))
+        sleep(1); shot("weak-today")
+        tap(card)
+        XCTAssertTrue(text(containing: "This is when you go over").waitForExistence(timeout: 4))
+        sleep(1); shot("weak-sheet")
+        XCTAssertTrue(text(containing: "6 of 6").exists, "Every one of those evenings: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
+        tap(button("If I want more after dinner"))
+        XCTAssertTrue(app.switches["Warn me before"].waitForExistence(timeout: 4))
+        app.swipeUp(); sleep(1); shot("weak-sheet-2")
+        tap(app.buttons["Done"])
+        XCTAssertTrue(card.label.contains("If I want more after dinner"), card.label)
+        // Logging something asks once.
+        app.tabBars.buttons["Food"].tap()
+        XCTAssertFalse(app.buttons["Starving"].exists)
+        tap(app.buttons["Add food by hand"])
+        tap(app.textFields["What did you eat?"]); app.typeText("Test soup")
+        tap(app.textFields["Calories"]); app.typeText("321")
+        tap(app.buttons["Save"])
+        XCTAssertTrue(app.buttons["Starving"].waitForExistence(timeout: 4))
+        sleep(1); shot("hunger-ask")
+        tap(app.buttons["Starving"])
+        XCTAssertTrue(app.buttons["Starving"].waitForNonExistence(timeout: 4))
+        tap(button("Test soup"))
+        XCTAssertTrue(app.buttons["Starving"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Starving"].isSelected)
+        shot("hunger-edit")
+    }
+
     func testFoodChat() {
         launch(["-demo", "-tab", "1", "-fakeai"])
         sleep(1); shot("food")
